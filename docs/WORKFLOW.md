@@ -119,7 +119,7 @@ Notebook cũ: đặt vào `notebooks/archive/`, nhờ Claude chuyển thành mod
 | **Upload to Colab** | đặt `REPO_URL = ""`, chuột phải `src` → Upload to Colab | thử nhanh thay đổi chưa push; phải làm lại mỗi server mới |
 | **Google Drive for Desktop** | dự án trong thư mục Drive → Colab chạy từ `/content/drive/MyDrive/dass` | tự đồng bộ; Claude đọc được kết quả trên Drive |
 
-Repo: `https://github.com/honghanh22/isic-dass` (public). Máy bạn chưa có Git: Claude commit / push bằng `dulwich`
+Repo: `https://github.com/honghanh22/dass-rc` (public). Máy bạn chưa có Git: Claude commit / push bằng `dulwich`
 (Git thuần Python) với thông tin đăng nhập đã lưu trong Windows Credential Manager.
 
 ## 8. Đặt tên lần chạy

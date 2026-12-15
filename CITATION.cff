@@ -4,7 +4,7 @@ title: "DASS: conditional StyleGAN2-ADA with synthetic-sample selection for imba
 version: 2.5.0
 date-released: 2026-12-15
 license: MIT
-repository-code: "https://github.com/honghanh22/isic-dass"
+repository-code: "https://github.com/honghanh22/dass-rc"
 authors:
   - alias: honghanh22
 # TODO: thêm họ tên đầy đủ, ORCID và mục preferred-citation khi bài báo được chấp nhận.

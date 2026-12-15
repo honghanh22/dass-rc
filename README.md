@@ -89,7 +89,7 @@ backbone, one seed) and locked before any test prediction.
 ## Installation
 
 ```bash
-git clone https://github.com/honghanh22/isic-dass.git && cd isic-dass
+git clone https://github.com/honghanh22/dass-rc.git && cd dass-rc
 python -m venv .venv && source .venv/bin/activate        # Python 3.10–3.12
 pip install -r requirements-dev.txt && pip install -e . --no-deps   # CPU part: config, selection, evaluation, tests
 ```

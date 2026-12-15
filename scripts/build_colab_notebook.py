@@ -49,7 +49,7 @@ import os
 #     kể cả khi Colab cấp máy mới.
 # (b) REPO_URL = "": dùng bản đã "Upload to Colab" từ VS Code (src/, configs/, pyproject.toml ở /content).
 # (c) Không có cả hai: thư mục dự án trên Google Drive (PROJECT_ON_DRIVE).
-REPO_URL = "https://github.com/honghanh22/isic-dass.git"
+REPO_URL = "https://github.com/honghanh22/dass-rc.git"
 PROJECT_ON_DRIVE = "/content/drive/MyDrive/dass"
 
 if REPO_URL:                                                         # (a)

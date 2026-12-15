@@ -604,7 +604,7 @@ Google Colab có GPU (khuyến nghị A100 hoặc L4). Có hai cách mở `noteb
 
 - **VS Code + extension Colab:** mở notebook, chọn *Select Kernel* → *Colab* → *New Colab Server* → *GPU* → *A100* →
   *Python 3 (ipykernel)*. Thư mục dự án phải ở chế độ *Trust*.
-- **Trình duyệt:** https://colab.research.google.com/github/honghanh22/isic-dass/blob/main/notebooks/colab_pipeline.ipynb,
+- **Trình duyệt:** https://colab.research.google.com/github/honghanh22/dass-rc/blob/main/notebooks/colab_pipeline.ipynb,
   rồi *Runtime* → *Change runtime type* → *A100 GPU*.
 
 Notebook **tự tải code mới nhất từ GitHub**, không cần upload tay. Notebook không chứa logic: mỗi ô chỉ gọi một lệnh

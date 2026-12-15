@@ -154,7 +154,7 @@ image per patient prevents patient overlap between train, validation and test. V
 and must not be reinstalled.
 
 ```bash
-git clone https://github.com/honghanh22/isic-dass.git && cd isic-dass
+git clone https://github.com/honghanh22/dass-rc.git && cd dass-rc
 pip install -r requirements.txt
 pip install -e . --no-deps
 ```
