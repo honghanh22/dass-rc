@@ -431,6 +431,15 @@ không khác (§5.4i) -> ảnh sinh sau lọc gần như hoán đổi được. 
 - Giới hạn: B0 không thấy ảnh sinh khi train (đúng với "classifier chưa có ảnh sinh"), nhưng classifier của A6 thì có;
   chỉ một seed. Phân tích mô tả, không vào họ Holm.
 - Chạy SAU chuỗi §5.4l (không song song GPU).
+- Thực tế: chạy trên CPU ngày 15/12/2026 (người dùng yêu cầu, GPU bị chiếm), chỉ dự đoán nên không đổi phương pháp;
+  `rc_audit/rc_margin_agreement_cpu.csv`.
+- Kết quả: trung vị ρ(E_d, classifier) = **0,74** (18 dòng), ρ giữa các classifier = 0,71. Vùng 0,5–0,8 và E_d KHÔNG
+  thấp hơn mốc (cao hơn 0,03) -> **giả thuyết không được ủng hộ**: E_d xếp hạng ảnh sinh giống classifier ít nhất bằng
+  mức các classifier giống nhau. Theo ô (E_d–clf / clf–clf): ISIC 0,67 / 0,63 và 0,63 / 0,57; RSNA 0,79 / 0,76 và
+  0,85 / 0,88; PCam 0,65 / 0,63 và 0,77 / 0,77.
+- Phụ: gate lớp thiểu số khác nhiều — tỉ lệ qua gate E_d / trung bình classifier: ISIC ác 0,51 / 0,42, RSNA dương
+  0,75 / 0,34, PCam dương 0,71 / 0,38 (lớp đa số 0,84–0,87 / 0,93–0,98): classifier B0 đoán phần lớn ảnh sinh lớp
+  thiểu số là lớp đa số (khớp §5.4q).
 
 ### 5.4p Độ dư thừa và độ phủ của tập chọn (khai báo 15/12/2026, SAU khi xem bootstrap đầy đủ: A6 > A0 có ý nghĩa ở PCam R / C, không ở ISIC / RSNA; TRƯỚC khi tính)
 
@@ -449,6 +458,24 @@ không khác (§5.4i) -> ảnh sinh sau lọc gần như hoán đổi được. 
   - (ii) sai một nửa: A6 **dư thừa hơn** A0 ở mọi lớp (+0,02 đến +0,14; TMU dồn ảnh quanh μ), không giảm. Độ phủ A6 − A0
     tăng ít ở mọi lớp: ISIC +0,011 / +0,020, RSNA +0,005 / +0,016, PCam +0,009 / +0,035 (lớn nhất ở PCam dương).
   - Độ phủ tuyệt đối thấp: ảnh chọn phủ 14–50 % ảnh thật ở bán kính r_c (PCam dương chỉ 14–18 %).
+
+### 5.4q Rò lớp của GAN có điều kiện (khai báo 15/12/2026, SAU khi thấy tỉ lệ qua gate của ảnh sinh lớp thiểu số thấp hơn ảnh thật 11–25 điểm ở cả 3 bộ, TRƯỚC khi tính)
+
+- Câu hỏi: ảnh sinh lớp thiểu số có "trôi" về lớp đa số không (rò lớp do một GAN có điều kiện học cả hai lớp).
+- Cách đo (`scripts/rc_class_leakage.py`, chỉ đọc `rc_cache.npz`, CPU, không dùng val / test): đặc trưng E_d chuẩn hoá L2,
+  d = 1 − cos. Với mỗi ảnh (pool toàn bộ, chưa qua NC / gate) của lớp c: d_same = khoảng cách tới ảnh thật train gần
+  nhất cùng lớp, d_other = tới ảnh thật gần nhất lớp kia. Chỉ số: tỉ lệ rò = P(d_other < d_same); tỉ số trung vị
+  d_same / d_other. Mốc: cùng chỉ số cho chính ảnh thật train (bỏ chính nó khi tính d_same).
+- Tiêu chí đặt trước: ủng hộ rò lớp nếu ở cả 3 bộ, (tỉ lệ rò ảnh sinh − tỉ lệ rò ảnh thật) của lớp thiểu số lớn hơn của
+  lớp đa số ít nhất 0,05. Không thoả ở bộ nào thì báo cáo theo bộ; không thoả ở cả 3 -> không ủng hộ.
+- Giới hạn: E_d học để tách hai lớp trên chính ảnh thật này nên mốc ảnh thật lạc quan (rò thấp); số ảnh thật lớp thiểu
+  số nhỏ (ISIC 148) làm láng giềng gần nhất nhiễu. Không thay được thí nghiệm GAN riêng từng lớp; mô tả, không vào Holm.
+- Kết quả (15/12/2026, `rc_audit/class_leakage.csv`; tỉ lệ rò thật → sinh, thiểu số | đa số; hiệu Δ thiểu − Δ đa):
+  ISIC 0,655 → 0,565 | 0,129 → 0,147, hiệu −0,11; RSNA 0,615 → 0,645 | 0,074 → 0,062, hiệu +0,04; PCam 0,106 → 0,418 |
+  0,029 → 0,054, hiệu **+0,29**. Không thoả ở cả 3 bộ -> **không ủng hộ chung**; theo bộ: chỉ PCam ủng hộ rõ (ảnh sinh
+  dương gần ảnh thật âm hơn ảnh thật dương ở 42 % so với 11 % của ảnh thật).
+- Ghi chú: ở ISIC / RSNA chính ảnh thật thiểu số đã "rò" 0,62–0,66 (lớp đa số đông gấp 4–7 lần nên láng giềng gần
+  hơn), nên chỉ số láng giềng gần nhất kém nhạy ở hai bộ này.
 
 ### 5.5 Còn để ngỏ
 
