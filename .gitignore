@@ -28,3 +28,19 @@ venv/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Logs, generated tables and model files (kept outside git)
+*.log
+logs/
+results_tables/
+*.pt
+*.pth
+*.ckpt
+*.tfrecord
+
+# Credentials — never commit
+.env
+.env.*
+*.pem
+kaggle.json
+.git-credentials

@@ -13,8 +13,13 @@ Tài liệu:
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): kiến trúc các tầng.
 - [docs/WORKFLOW.md](docs/WORKFLOW.md): cách làm việc hằng ngày.
 - [docs/RESULTS_FORMAT.md](docs/RESULTS_FORMAT.md): định dạng kết quả.
+- [docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md), [docs/DATA.md](docs/DATA.md): tiếng Anh, cho reviewer — truy vết
+  kết quả DASS-RC (bảng → config → lệnh → file), A0 vs A6, vai trò train / val / test, nguồn dữ liệu. Cập nhật khi
+  quy trình DASS-RC, lệnh hay thí nghiệm thay đổi.
+- [docs/DASS_V2_PIPELINE.md](docs/DASS_V2_PIPELINE.md): README cũ của pipeline DASS 2.0.0 (tiếng Anh, giữ để tái lập).
 
-Quy ước ngôn ngữ: chú thích, docstring, log và `docs/` viết bằng **tiếng Việt**; tên hàm / biến và README bằng tiếng Anh.
+Quy ước ngôn ngữ: chú thích, docstring, log và `docs/` viết bằng **tiếng Việt**, trừ ba file tiếng Anh ở trên; tên
+hàm / biến, README và ví dụ lệnh trong README bằng tiếng Anh. README trình bày DASS-RC (nghiên cứu hiện tại).
 
 `notebooks/archive/` là notebook gốc (ISIC v5), chỉ để tham khảo; **không chạy, không dùng làm nguồn sự thật**.
 
