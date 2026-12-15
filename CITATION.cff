@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite it as below."
+title: "DASS: conditional StyleGAN2-ADA with synthetic-sample selection for imbalanced medical image classification"
+version: 2.5.0
+date-released: 2026-12-15
+license: MIT
+repository-code: "https://github.com/honghanh22/isic-dass"
+authors:
+  - alias: honghanh22
+# TODO: thêm họ tên đầy đủ, ORCID và mục preferred-citation khi bài báo được chấp nhận.

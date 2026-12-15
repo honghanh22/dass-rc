@@ -297,7 +297,8 @@ diagnostic figures in `gan/` and `selection_figures/`. Column definitions: [docs
 ├── scripts/                    notebook generator, validation-only diagnostics (shortcut probe, label fidelity, ablations)
 ├── tests/                      unit + regression tests (no GPU, PyTorch or TensorFlow needed)
 ├── docs/                       guide, architecture, workflow, results format (Vietnamese)
-└── colab_gpu_check.ipynb       legacy GPU check (superseded by notebooks/colab_gpu_check.ipynb)
+├── LICENSE                     MIT license
+└── CITATION.cff                how to cite this code
 ```
 
 <details>
