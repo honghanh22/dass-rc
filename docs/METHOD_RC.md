@@ -432,6 +432,24 @@ không khác (§5.4i) -> ảnh sinh sau lọc gần như hoán đổi được. 
   chỉ một seed. Phân tích mô tả, không vào họ Holm.
 - Chạy SAU chuỗi §5.4l (không song song GPU).
 
+### 5.4p Độ dư thừa và độ phủ của tập chọn (khai báo 15/12/2026, SAU khi xem bootstrap đầy đủ: A6 > A0 có ý nghĩa ở PCam R / C, không ở ISIC / RSNA; TRƯỚC khi tính)
+
+- Câu hỏi: vì sao A6 hơn A0 nhất quán ở PCam mà không ở ISIC / RSNA. Giả thuyết: pool PCam dư thừa hơn (NC loại 39 %),
+  chọn ngẫu nhiên lấy nhiều ảnh gần nhau, còn RDC rải đều nên phủ ảnh thật tốt hơn.
+- Cách đo (`scripts/rc_redundancy.py`, chỉ đọc `rc_cache.npz` + `rc_nc_confirmed.json` + `final.json`, CPU, không dùng
+  val / test): đặc trưng E_d chuẩn hoá L2, khoảng cách d = 1 − cos. Ngưỡng r_c = trung vị khoảng cách láng giềng gần nhất
+  thật–thật của lớp c. Theo lớp, cho tập hợp lệ ℰ_c và cho A0, A6:
+  - dư thừa: tỉ lệ ảnh trong tập có láng giềng gần nhất (trong chính tập) < r_c; trung vị khoảng cách đó;
+  - độ phủ: tỉ lệ ảnh thật có ảnh chọn gần nhất < r_c; trung bình khoảng cách thật → ảnh chọn gần nhất.
+- Tiêu chí đặt trước: giả thuyết được ủng hộ nếu (i) dư thừa của ℰ_c ở PCam cao nhất cả hai lớp, VÀ (ii) mức A6 − A0 về
+  dư thừa (giảm) và độ phủ (tăng) ở PCam lớn hơn ISIC và RSNA. Thiếu (i) hoặc (ii) -> không ủng hộ.
+- Giới hạn: đo trên E_d (không phải classifier, xem §5.4o); một seed chọn; mô tả, không vào họ Holm.
+- Kết quả (15/12/2026, `rc_audit/redundancy.csv`): **không ủng hộ**.
+  - (i) sai: dư thừa của ℰ_c — ISIC 0,943 / 0,940; RSNA 0,935 / 0,907; PCam 0,941 / 0,869 (lớp dương PCam thấp nhất).
+  - (ii) sai một nửa: A6 **dư thừa hơn** A0 ở mọi lớp (+0,02 đến +0,14; TMU dồn ảnh quanh μ), không giảm. Độ phủ A6 − A0
+    tăng ít ở mọi lớp: ISIC +0,011 / +0,020, RSNA +0,005 / +0,016, PCam +0,009 / +0,035 (lớn nhất ở PCam dương).
+  - Độ phủ tuyệt đối thấp: ảnh chọn phủ 14–50 % ảnh thật ở bán kính r_c (PCam dương chỉ 14–18 %).
+
 ### 5.5 Còn để ngỏ
 
 - Xác minh "phù hợp bệnh học" bằng một bộ kiểm tra độc lập với E_d và một mẫu ảnh chọn cho bác sĩ xem.
