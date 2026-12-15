@@ -49,6 +49,8 @@ class VariantSpec:
     # DASS-RC: ảnh sinh cho TỪNG lớp {lớp: [đường dẫn]} và cách lấy batch khi train
     synth_by_class: dict[str, list[str]] = field(default_factory=dict)
     sampler: str = "none"                                 # none | class_source (quota bằng nhau cho lớp × nguồn)
+    steps_mult: int = 1                                   # nhân số bước mỗi epoch (fixed_steps), §5.4j
+    loss: str = "bce"                                     # bce | focal | logit_adj (§5.4l)
 
 
 @dataclass
@@ -59,6 +61,8 @@ class Variant:
     class_weight: bool
     augment: bool
     sampler: str = "none"
+    steps_mult: int = 1
+    loss: str = "bce"
 
 
 def variant_tag(method: str, pool_mult: float) -> str:
@@ -125,11 +129,14 @@ def prepare_variants(variants_root: str | Path, train_pp_dir: str | Path, split:
         out_dir = Path(variants_root) / tag
         counts = assemble_variant(out_dir, train_pp_dir, split, minority, spec.synth, spec.extra_real,
                                   spec.synth_by_class)
-        log.info("%s: %s%s%s%s", tag, counts, " | class weight" if spec.class_weight else "",
+        log.info("%s: %s%s%s%s%s%s", tag, counts, " | class weight" if spec.class_weight else "",
                  " | augmentation" if spec.augment else "",
-                 f" | sampler {spec.sampler}" if spec.sampler != "none" else "")
+                 f" | sampler {spec.sampler}" if spec.sampler != "none" else "",
+                 f" | ×{spec.steps_mult} bước" if spec.steps_mult != 1 else "",
+                 f" | loss {spec.loss}" if spec.loss != "bce" else "")
         variants[tag] = Variant(tag=tag, dir=out_dir, method=method, class_weight=spec.class_weight,
-                                augment=spec.augment, sampler=spec.sampler)
+                                augment=spec.augment, sampler=spec.sampler, steps_mult=spec.steps_mult,
+                                loss=spec.loss)
     return variants
 
 

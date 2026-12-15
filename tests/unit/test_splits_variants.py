@@ -159,3 +159,21 @@ def test_oversample_indices_balanced_and_deterministic(n_real, n_extra):
 def test_oversample_needs_real_images():
     with pytest.raises(ValueError):
         oversample_indices(0, 5, seed=0)
+
+
+def test_prepare_variants_steps_mult(image_tree, tmp_path):
+    """§5.4j: steps_mult đi từ VariantSpec sang Variant; mặc định 1 (các biến thể cũ không đổi)."""
+    split = holdout_val(image_tree, CLASSES, 0.25, seed=7)
+    b = compute_budget(split, pool_mult=2.0)
+    specs = {"B0_imbalanced": VariantSpec(), "A6_dass_rc_x2": VariantSpec(steps_mult=2)}
+    v = prepare_variants(tmp_path / "v", image_tree, split, b.minority, specs, 2.0)
+    assert {t: x.steps_mult for t, x in v.items()} == {"B0_imbalanced_k2": 1, "A6_dass_rc_x2_k2": 2}
+
+
+def test_prepare_variants_loss(image_tree, tmp_path):
+    """§5.4l: loss đi từ VariantSpec sang Variant; mặc định bce."""
+    split = holdout_val(image_tree, CLASSES, 0.25, seed=7)
+    b = compute_budget(split, pool_mult=2.0)
+    specs = {"B0_imbalanced": VariantSpec(), "BF_focal": VariantSpec(loss="focal")}
+    v = prepare_variants(tmp_path / "v", image_tree, split, b.minority, specs, 2.0)
+    assert {t: x.loss for t, x in v.items()} == {"B0_imbalanced_k2": "bce", "BF_focal_k2": "focal"}

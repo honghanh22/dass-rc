@@ -165,6 +165,273 @@ Lệnh: `dass -c configs/server/isic2016_rc.yaml rc-hard --model ConvNeXtTiny --
 - Người dùng chốt (10/12/2026): mọi bảng / so sánh ResNet50 CHỈ dùng BatchNorm cố định (`results_<run>_bnfz`); ResNet50
   BatchNorm cập nhật không đưa vào so sánh (artefact giữ nguyên, chỉ nhắc trong phần phương pháp như lý do đổi).
 
+### 5.4d Ngưỡng theo recall mục tiêu (khai báo 10/12/2026, SAU khi xem kết quả test, TRƯỚC khi tính)
+
+- Lý do: ngưỡng MCC (§4) cho recall test thấp (ISIC 0,34–0,54, RSNA 0,60–0,61; val ISIC chỉ 25 ảnh dương). Người
+  dùng yêu cầu thêm ngưỡng theo recall mục tiêu, góc nhìn sàng lọc.
+- Định nghĩa: với mỗi lần chạy, ngưỡng t = giá trị LỚN NHẤT trên VAL sao cho recall val ≥ r*; r* ∈ {0,80; 0,90}
+  (r* = 0,80 là chính, 0,90 phụ). Khoá trên val rồi áp lên test; không dùng test để chọn.
+- Báo cáo trên test: recall, specificity, precision, F1, số dương tính giả; trung bình theo seed.
+- Là PHÂN TÍCH BỔ SUNG: kết quả chính vẫn là AP; ngưỡng MCC không bị thay; không thêm vào họ Holm. Không train lại.
+
+### 5.4e Gate AUM (khai báo 10/12/2026, SAU khi xem kết quả test A0–A6, TRƯỚC khi chạy)
+
+- Lý do: gate m ≥ 0 (§2) loại cả ảnh sinh "khó nhưng đúng lớp" (ISIC: 36 % ảnh ác tính THẬT có m < 0; ảnh sinh bị
+  chặn có 13 % láng giềng là ca ác tính khó). Cần gate phân biệt "khó" với "sai nhãn".
+- Theo đúng Pleiss et al. (NeurIPS 2020, arXiv 2001.10528, §3; tự cài đặt, đã đối chiếu bài và mã `asappresearch/aum`):
+  - Biên M = z_y − max_{i≠y} z_i (logit trước softmax, Eq. 1); AUM = trung bình M theo epoch (Eq. 2).
+  - Mẫu ngưỡng: N/(c+1) mẫu ngẫu nhiên trên TOÀN BỘ dữ liệu, gán vào LỚP GIẢ c+1 (head softmax c+1 = 3 đầu ra), không
+    đổi nhãn sang lớp có sẵn.
+  - Hai lần train với hai bộ mẫu ngưỡng không giao nhau; mỗi mẫu được chấm ở lần nó không là mẫu ngưỡng.
+  - Một ngưỡng CHUNG α = phân vị 99 % AUM của mẫu ngưỡng (theo từng lần); AUM < α -> coi là sai nhãn, bị loại.
+  - Có augmentation (profile hình học của bộ dữ liệu), lấy mẫu đều, một epoch = một lượt toàn bộ dữ liệu.
+- Điều chỉnh (khác bài gốc, nêu trong bài):
+  - Dữ liệu = ảnh thật train + pool đã qua NC (cả hai lớp, KHÔNG gate m). Bài toán nhị phân (c = 2); bài gốc không
+    bàn trường hợp nhị phân.
+  - Bài gốc train tới lần giảm learning rate đầu tiên; pipeline không có lịch giảm learning rate -> số epoch CỐ ĐỊNH
+    head_epochs + ft_epochs, không dừng sớm, không dùng val.
+  - Logit lấy bằng dự đoán cả tập sau mỗi epoch (đúng Eq. 2), mã gốc cộng dồn trên minibatch khi train.
+  - Train tiếp sau khi bị ngắt (giới hạn GPU): nạp lại trọng số + lịch sử logit, optimizer khởi tạo lại.
+  - Model ConvNeXt-T (`rc.search_model`), seed `rc.search_seed` (+1 cho lần 2).
+  - Bài gốc train TỪ ĐẦU và dừng ở lần giảm learning rate đầu để mạng chưa kịp học thuộc; ở đây fine-tune từ ImageNet
+    trên tập nhỏ nên mạng học thuộc nhanh hơn (cả mẫu ngưỡng). Theo dõi: AUM mẫu ngưỡng có tăng dần theo epoch không.
+- Giới hạn bài gốc nêu (§4.5): với nhiễu nhãn CÓ HỆ THỐNG (luôn sai sang một lớp cố định), ngưỡng 99 % có thể quá thấp
+  -> bỏ sót ảnh sai nhãn. Nhị phân luôn là trường hợp này (chỉ có một lớp "kia"), nên gate AUM có thể lỏng; phải báo
+  cáo số ảnh bị loại và so với gate m ≥ 0.
+- Dùng trong chọn ảnh: ảnh sinh lớp c đủ điều kiện nếu NC giữ và AUM ≥ α (thay cho m ≥ 0). Các bước sau (TMU dùng m
+  của E_d, RDC, greedy, η μ σ α đã khoá) giữ nguyên.
+- Kiểm tra chỉ trên train (không val / test): tỉ lệ ảnh thật bị đánh dấu; tỉ lệ ảnh thật lớp dương khó (m < 0) được
+  giữ; số ảnh sinh qua AUM so với qua m ≥ 0 và phần chung.
+- Biến thể mới (mã mới, không đổi mã cũ): A0-AUM, A6-AUM. Phân tích khám phá SAU kết quả; không vào họ Holm chính;
+  kết quả A0–A6 đã có không đổi. Chỉ chạy GPU sau khi chuỗi PCam xong.
+
+#### 5.4e-2 AUM-bin (khai báo 10/12/2026, SAU khi AUM chuẩn thất bại trên TRAIN ISIC, TRƯỚC khi chạy AUM-bin)
+
+- Kết quả AUM chuẩn, ISIC, lần train 1 (35 epoch, α = 1,42; chỉ train, chưa xem val / test của biến thể nào): bị đánh
+  dấu sai nhãn 82 % mẫu không ngưỡng — lành thật 75 %, lành sinh 85 %, **ác thật 87 %**, ác sinh 81 %. AUM mẫu ngưỡng
+  tăng dần (P99: 0,67 ở epoch 10 -> 1,42 ở epoch 35), tức mạng học thuộc dần lớp giả; lớp ác (14 % dữ liệu, lớp giả
+  33 %) chưa được học (AUM trung vị ảnh ác thật −0,22). Kết luận: AUM chuẩn KHÔNG dùng được; báo cáo như kết quả âm.
+- Điều chỉnh (mỗi điểm lệch bài gốc, nêu trong bài):
+  - D1 Mẫu ngưỡng = ảnh THẬT đổi nhãn sang lớp kia, ⌊N_c^thật / 3⌋ mỗi lớp (`rc.aum_bin_frac`). Căn cứ: bài gốc §4.5
+    gợi ý dựng mẫu ngưỡng riêng cho nhiễu có hệ thống; nhị phân luôn là nhiễu có hệ thống. Rủi ro bài gốc nêu (đổi
+    nhãn có thể "sửa" nhãn sai) nhỏ vì nhãn thật có xác nhận lâm sàng.
+  - D2 τ theo lớp: τ_c = phân vị 99 % AUM của mẫu ngưỡng mang nhãn (đã đổi) c; ảnh sinh lớp c giữ nếu AUM > τ_c.
+  - D3 Head sigmoid một đầu ra (như classifier), AUM = trung bình theo epoch của biên ±z; sampler lớp × nguồn (như §4,
+    ảnh đổi nhãn vào nhóm ảnh thật của nhãn mới) + augmentation; số bước mỗi epoch = ⌈N_thật / batch⌉.
+  - D4 Số epoch cố định 5 head + 5 fine-tune (`rc.aum_bin_*_epochs`). Chọn từ lịch sử train của AUM chuẩn (học thuộc
+    tăng sau epoch 10); không dùng val / test.
+  - D5 Một lần train (ảnh sinh không bao giờ là mẫu ngưỡng). Model ConvNeXt-T, seed `rc.search_seed`.
+- Tiêu chí dùng được (đặt TRƯỚC khi chạy, chỉ trên train): (i) chia mẫu ngưỡng mỗi lớp làm hai nửa, τ từ nửa này áp lên
+  nửa kia, tỉ lệ bị loại trung bình hai chiều ≥ 80 %; (ii) ảnh thật đúng nhãn (không đổi nhãn) bị loại ≤ 20 % ở MỖI
+  lớp. Không đạt -> dừng, báo kết quả âm cho cả AUM chuẩn và AUM-bin, không train classifier.
+- Đạt -> biến thể A0_random_aumb, A6_dass_rc_aumb (ConvNeXt-T, seed 2026 trước); khám phá, ngoài họ Holm.
+- Lệnh: `dass rc-aum --bin`, `dass rc-aum-train --bin --model … --seeds …`.
+
+- **Kết quả AUM-bin, ISIC (10/12/2026): KHÔNG ĐẠT.** τ₀ = 1,36, τ₁ = 1,68; mẫu ngưỡng giữ ngoài bị loại 97,6 % nhưng
+  ảnh thật đúng nhãn bị loại 93,2 % (lành) và 99,0 % (ác); chỉ 122 / 1.486 ảnh lành sinh và 43 / 426 ảnh ác sinh qua gate.
+  AUM chuẩn (đủ 2 lần train): α = 1,42 / 1,18; giữ 32 % ảnh lành thật, 18 % ảnh ác thật. Theo khai báo: dừng hướng AUM,
+  không train A0 / A6 với gate AUM; báo cáo như kết quả âm.
+
+#### 5.4e-3 Kiểm tra cài đặt AUM trên CIFAR-10 (khai báo 10/12/2026, TRƯỚC khi chạy)
+
+- Mục đích: loại khả năng thất bại ở 5.4e / 5.4e-2 là do lỗi cài đặt. `scripts/aum_sanity_cifar10.py` tái lập Pleiss et
+  al. §4.1: CIFAR-10 45.000 ảnh, nhiễu đều 20 %, ResNet-32 từ đầu, SGD lr 0,1 không giảm, batch 64, lật + cắt, 150
+  epoch, N/(c+1) mẫu ngưỡng lớp giả, α = phân vị 99 %; AUM tính bằng CHÍNH `dass.selection.aum`. Một lần train.
+- Tiêu chí đặt trước: precision ≥ 0,8 và recall ≥ 0,9 khi phát hiện mẫu sai nhãn (bài gốc Hình 4: ≈ 0,9 / ≈ 1,0).
+  Đạt -> cài đặt đúng, thất bại trên ISIC do bối cảnh (dữ liệu nhỏ, fine-tune pretrained, nhị phân, bài toán khó).
+- **Kết quả (10/12/2026): ĐẠT.** 150 epoch: precision 0,896, recall 0,950 (α = −0,97; 19,2 % bị đánh dấu, thực tế 18,1 %
+  sai nhãn); đạt tiêu chí từ epoch 40. Trên ISIC, α > 0 (1,2–1,7) thay vì âm như ở đây: mẫu ngưỡng bị học thuộc.
+  Kết quả: `/data/honghanh/results/aum_sanity_cifar10/`.
+
+#### 5.4e-4 AUM trên đặc trưng đóng băng (khai báo 10/12/2026, SAU 5.4e-2 / 5.4e-3, TRƯỚC khi chạy; lần thử CUỐI)
+
+- Lý do: 5.4e-3 cho thấy cài đặt đúng; thất bại trên ISIC do học thuộc (ConvNeXt-T fine-tune ≈ 10.000 tham số / ảnh,
+  α > 0). AUC xếp hạng ảnh đổi nhãn của AUM-bin chỉ 0,71–0,73 (10 epoch). Giảm sức chứa để đưa về chế độ giống bài gốc.
+- Đặc trưng: ConvNeXt-T ImageNet ĐÓNG BĂNG (không fine-tune, KHÔNG dùng E_d vì E_d đã học nhãn thật của ảnh train),
+  pooling trung bình 768 chiều, một lần, không augmentation (lệch bài gốc: không có biến thiên augmentation), chuẩn
+  hoá z theo toàn bộ tập. Cùng tập ảnh với 5.4e (ảnh thật train + pool qua NC).
+- Bộ chấm: hồi quy logistic tuyến tính (≈ 0,3 tham số / ảnh), SGD lr 0,1, momentum 0,9, weight decay 1e-4, batch 64,
+  30 epoch cố định, mỗi epoch ⌈N / 64⌉ bước. Hai cấu hình, cùng đặc trưng:
+  - CHÍNH = cách dựng AUM-bin (5.4e-2: đổi nhãn 1/3 ảnh thật mỗi lớp, cùng seed; τ theo lớp, phân vị 99 %; sampler
+    lớp × nguồn), tiêu chí như 5.4e-2: mẫu ngưỡng giữ ngoài bị loại ≥ 80 % VÀ ảnh thật đúng nhãn bị loại ≤ 20 % mỗi lớp.
+  - Phụ = AUM chuẩn (lớp giả, N/3 mẫu, lấy mẫu đều, softmax 3 lớp, α chung 99 %), báo cáo, không dùng để quyết định.
+  - Báo thêm AUC xếp hạng ảnh đổi nhãn vs đúng nhãn.
+- Đạt -> nối vào chọn ảnh (A0 / A6 với gate này), khai báo riêng trước khi train. Không đạt -> ĐÓNG hướng AUM, không thử
+  thêm; AUM trên PCam (dữ liệu lớn) chỉ là phân tích bổ sung sau chuỗi PCam.
+- Script: `scripts/aum_frozen_features.py`.
+- **Kết quả (10/12/2026): KHÔNG ĐẠT -> ĐÓNG hướng AUM.** τ₀ = 16,3, τ₁ = 16,3; mẫu ngưỡng giữ ngoài bị loại 95,7 % nhưng
+  ảnh thật đúng nhãn bị loại 95,6 % (lành) / 92,9 % (ác); AUC xếp hạng đổi nhãn vs đúng nhãn 0,69 (lành) / 0,61 (ác),
+  thấp hơn AUM-bin fine-tune. AUM chuẩn trên cùng đặc trưng: α = 20,4, đánh dấu 94,9 %. Head tuyến tính trên 768 chiều
+  với 2.678 ảnh vẫn khớp được nhãn của từng ảnh (logit rất lớn), nên mẫu ngưỡng vẫn bị học thuộc.
+
+### 5.4f Gate hiệu chỉnh theo ảnh thật (khai báo 10/12/2026, SAU kết quả A0–A6 và §5.4e, TRƯỚC khi chạy; lần thử CUỐI)
+
+- Lý do: gate m ≥ 0 (§2) tự mâu thuẫn: 36 % ảnh ác THẬT (ISIC) có m < 0, tức chính ca thật khó không qua được gate.
+  Hướng AUM (§5.4e) đã đóng.
+- Định nghĩa: với lớp c, τ_c = phân vị ε của m (E_d) trên ảnh THẬT train lớp c (cùng m trong rc_cache.npz, cũng là
+  phân phối dùng cho TMU); ảnh sinh lớp c đủ điều kiện nếu NC giữ và m ≥ τ_c. **ε = 0,10 cố định, không dò.**
+  Diễn giải: ảnh sinh được giữ nếu ít nhất cũng "đúng lớp" như 10 % ca thật khó nhất của lớp đó. Tài liệu: real-
+  calibrated margin (arXiv 2605.09699), conformal filtering (arXiv 2509.21479).
+- Giới hạn: m của ảnh thật train là trong mẫu (E_d đã học chính các ảnh này), nên τ_c có thể cao hơn ngưỡng tính trên
+  dữ liệu chưa thấy; nêu trong bài.
+- Phần chọn giữ nguyên (TMU, RDC, greedy, η μ σ α đã khoá). Biến thể mới: A0_random_cal, A6_dass_rc_cal; ConvNeXt-T
+  seed 2026 trước, rồi đủ 3 seed × 3 backbone nếu người dùng quyết định. Khám phá, ngoài họ Holm; kết quả A0–A6 không đổi.
+- Báo cáo: số ảnh đủ điều kiện so với gate m ≥ 0 và ảnh thêm vào; AP / AUROC so với A0 / A6 cùng seed.
+- Lệnh: `dass rc-cal-train --model … --seeds …` (`rc.cal_eps`).
+- **Kết quả ISIC, ConvNeXt-T seed 2026 (10/12/2026):** τ lành −0,35, τ ác −1,19; đủ điều kiện (sau NC) lành 1.383 (+86),
+  ác 364 (+147). Test AP: A0_random_cal 0,445 (A0 0,516), A6_dass_rc_cal 0,486 (A6 0,553); AUROC 0,732 / 0,762 (A0 0,770,
+  A6 0,781). Val AP không giảm (0,515 / 0,531 so với 0,511 / 0,549). Nới gate làm giảm AP test ở cả hai cách chọn.
+
+### 5.4g Cỡ pool (khai báo 10/12/2026, SAU kết quả A0–A6 và §5.4f, TRƯỚC khi chạy)
+
+- Lý do: với k = 3, lớp ác ISIC chỉ có 217 ứng viên qua gate cho K_c = 148 (chọn 68 %), nên các cách chọn khó khác nhau.
+  §5.4f cho thấy nới gate làm hại -> giữ gate m ≥ 0, tăng số ứng viên bằng pool lớn hơn.
+- Thiết kế: k ∈ {10, 20} (pool lớp c = ⌈k · K_c⌉), mọi thứ khác GIỮ NGUYÊN: GAN, seed sinh (pool k lớn chứa pool nhỏ làm
+  phần đầu), NC (τ_NC chung), E_d (`v14_srv`), gate m ≥ 0, η μ σ α đã khoá ở k = 3 (không dò lại; nêu là giới hạn).
+  Lần chạy riêng `--tag k10` / `--tag k20`.
+- Phương pháp: A0_random, A6_dass_rc (cộng A3_tmu_poolcov nếu A6 khác A0). ConvNeXt-T seed 2026 trước, k = 10 trước;
+  mở rộng (k = 20, 3 seed, 3 backbone, RSNA / PCam) theo quyết định của người dùng sau khi xem.
+- Câu hỏi: khoảng cách A6 − A0 có tăng theo k không. Báo cáo cả số ứng viên qua gate và tỉ lệ chọn K_c / ứng viên.
+- Ảnh nghi gần trùng với train trong pool mới: người dùng xác minh như §2 trước khi chọn.
+- **Kết quả k = 10, ISIC, ConvNeXt-T seed 2026 (10/12/2026):** 28 ảnh nghi trùng với train, người dùng xác minh không
+  phải bản sao; trùng trong pool lớp lành 2.105 / 6.180 (34 %, GAN lặp mẫu). Qua gate: lành 3.460, ác 694 (chọn 18 % /
+  21 %). Test AP: A0 0,544 (k = 3: 0,516), A6 0,527 (k = 3: 0,553); A6 − A0 = −0,017 (k = 3: +0,037). Một seed, chênh
+  lệch trong mức dao động giữa seed.
+
+### 5.4h Dùng lại kết quả chọn ảnh khi job khởi động lại (10/12/2026, thay đổi kỹ thuật, không đổi phương pháp)
+
+`rc-select` / `rc-train` ghi vào `meta.fingerprint` của `rc_selections/<tên>.json` sha1 của mọi đầu vào quyết định kết
+quả chọn ảnh: tham số đã khoá, danh sách cách chọn, ngân sách K_c, seed, `rc_nc_confirmed.json`, `rc_cache.npz`
+(kích thước + mtime) và nội dung `selection/rc.py`. Lần sau, nếu dấu vân tay trùng thì đọc lại file thay vì chọn lại
+(chọn ảnh là tất định nên kết quả giống hệt); khác ở bất kỳ đầu vào nào thì chọn lại. Không áp dụng cho A7 (độ khó)
+và gate hiệu chỉnh (§5.4f). Lý do: mỗi job bị ngắt bởi giới hạn 2 giờ GPU mất ~20 phút CPU để chọn lại (PCam).
+Train classifier đã train tiếp được theo epoch (`resume_dir`) từ trước, không đổi.
+
+### 5.4i Meta-analysis gộp 9 cặp bộ dữ liệu × model (khai báo 12/12/2026, SAU khi có đủ kết quả test 3 bộ dữ liệu, TRƯỚC khi chạy)
+
+Phân tích bổ sung, hậu kiểm (đã xem kết quả từng ô). Với mỗi ô (ISIC / RSNA / PCam × ConvNeXt-T / Swin-T / ResNet50
+bnfz): Δ = metric(arm a) − metric(arm b) trên **dự đoán trung bình 3 seed** của tập test; SE = độ lệch chuẩn của Δ qua
+2.000 mẫu paired bootstrap (seed 0). Gộp 9 ô bằng **random-effects DerSimonian–Laird** (báo Δ gộp, CI 95 %, p, τ², I²),
+kèm fixed-effect và số ô Δ > 0. Metric chính AUPRC, phụ AUROC. So sánh (khai báo trước, Holm trên 7 so sánh trong mỗi
+metric): **A6 vs A00, A0 vs A00, A6 vs A0, A6 vs B0, A6 vs B2, A1 vs B2, A3 vs B2**. Gộp thêm theo từng bộ dữ liệu (3 ô)
+để mô tả, không kiểm định. Giới hạn phải nêu: 3 ô cùng bộ dữ liệu dùng chung tập test nên không độc lập (SE gộp có thể
+bị đánh giá thấp); A1, A3 được đưa vào sau khi đã thấy chúng xếp hạng tốt.
+
+**Kết quả** (12/12/2026; `results/rc_audit/meta_pooled.csv`, `meta_by_dataset.csv`, `meta_cells.csv`). ΔAUPRC gộp
+random-effects [CI 95 %], số ô Δ > 0 / 9, p_holm: A6 vs A00 +0,0086 [0,0044; 0,0128], 8/9, **p_holm 0,0004** (AUROC
++0,0035, p_holm 0,010; I² = 0); A0 vs A00 +0,0050 [−0,0015; 0,0116], 7/9, 0,80; A6 vs A0 +0,0028, 5/9, 1,0; A6 vs B0
+−0,0023, 3/9, 1,0; A6 vs B2 +0,0038, 7/9, 1,0; A1 vs B2 +0,0045, 7/9, 1,0; A3 vs B2 +0,0068, 6/9, 1,0. Chỉ A6 vs A00 có
+ý nghĩa; I² 40–73 % ở các so sánh còn lại (khác biệt giữa ô thật sự lớn).
+
+### 5.4j A0 / A6 với số bước ×2 (khai báo 13/12/2026, SAU kết quả 3 bộ dữ liệu và §5.4i, TRƯỚC khi chạy)
+
+Vấn đề: với `fixed_steps` (⌈N_thật / 16⌉ bước mỗi epoch) và sampler lớp × nguồn (nửa batch là ảnh sinh), arm A chỉ
+thấy ~50 % số lượt ảnh thật của B0 / B2 (PCam: mỗi ảnh negative thật 0,29 lần / epoch so với 1,0 ở B0). Thêm
+**A0_random_x2** và **A6_dass_rc_x2**: CÙNG lựa chọn ảnh với A0 / A6 (`rc_selections/final.json`), CÙNG mọi thiết lập,
+chỉ khác số bước mỗi epoch ×2 (cả giai đoạn head lẫn fine-tune; tối đa 30 epoch, patience 8 tính theo epoch ×2) -> số
+lượt thấy ảnh thật mỗi epoch bằng B0, đổi lại gấp đôi số update. `.npz` ghi `steps_mult`.
+Bước 1 (thử): **PCam, seed 2026, cả 3 model** (ResNet50 bnfz). So sánh mô tả (1 seed, không kiểm định): A6_x2 vs A6,
+A0_x2 vs A0, A6_x2 vs B0 / B2. Nếu A6_x2 ≥ B0 / B2 rõ rệt thì đề xuất chạy đủ 3 seed × 3 bộ dữ liệu (quyết định sau,
+báo cáo mọi cấu hình đã chạy).
+
+**Kết quả bước 1** (13/12/2026, test AUPRC, 1 seed, mô tả):
+
+| Model | B0 | B2 | A0 | A0_x2 | A6 | A6_x2 |
+|---|---|---|---|---|---|---|
+| ResNet50 bnfz | 0,880 | 0,859 | 0,855 | 0,880 | 0,881 | 0,888 |
+| ConvNeXt-T | 0,882 | 0,881 | 0,868 | 0,872 | 0,880 | 0,875 |
+| Swin-T | 0,895 | 0,904 | 0,890 | 0,877 | 0,897 | 0,883 |
+
+×2 chỉ có lợi với ResNet50; ConvNeXt-T, Swin-T không lợi hoặc kém đi (epoch tốt nhất dời về 1–3). -> Đề xuất (chờ người dùng quyết định) KHÔNG mở rộng ×2
+ra 3 seed × 3 bộ dữ liệu; báo cáo là phân tích bổ sung.
+
+### 5.4k Ít dữ liệu thật: PCam 10 % / 25 % (BẢN NHÁP 13/12/2026, SAU kết quả 3 bộ dữ liệu, §5.4i, §5.4j; CHƯA chạy)
+
+Câu hỏi: ảnh sinh đã lọc + chọn có lợi hơn baseline chỉ dùng ảnh thật khi ảnh thật ít không (ở 100 %, A6 ≈ B0 / B2
+với ConvNeXt-T / Swin-T)? Khác với lý do "không làm" ở §6: ở đây **train lại GAN và E_d chỉ trên tập con** -> không
+rò rỉ ảnh thật mà classifier không thấy.
+
+- **Tập con**: lấy từ train PCam (18.012 âm / 3.002 dương), phân tầng theo lớp, seed cố định 2026, **lồng nhau**
+  (10 % ⊂ 25 %): 10 % = 1.801 / 300, 25 % = 4.503 / 751. Giữ tỉ lệ 6 : 1. Val / test GIỮ NGUYÊN 100 % (cùng file
+  `pcam_imb6_split.csv`, chỉ bỏ bớt dòng `train`). File chia mới `pcam_imb6_f{10,25}_split.csv`, ghi sha1.
+- **Tag riêng, không ghi đè**: `gan_tag: pcam6_f10` / `pcam6_f25`, `run_tag: pcam6_f10_v1` / `pcam6_f25_v1`
+  (`data.name` riêng -> ổ tạm riêng; `gan_state.json` ghi `split_sha1` của tập con).
+- **E_d**: DenseNet121, cùng siêu tham số (§ selection.yaml), train trên tập con (`e_d_from_run: ""`). Cùng E_d để
+  chọn snapshot GAN và cho M_d, như lần chạy 100 %.
+- **GAN**: StyleGAN2-ADA, CÙNG cấu hình và luật chọn snapshot / dừng sớm như `pcam6` (kid_ed, mọi lớp, max, EMA 0,5,
+  min 400 kimg, patience 5, giảm ≥ 2 %, trần 3.000 kimg). Ảnh thật tham chiếu = train của tập con. Không chỉnh luật
+  sau khi thấy kết quả GAN.
+- **Chọn ảnh**: pipeline RC giữ nguyên, tham số đã khoá (k = 3, NC τ, gate m ≥ 0, η, μ, σ, α, λ không dò lại); K_c = N_c
+  của tập con.
+- **Classifier**: giao thức như §5 (fixed_steps theo N_thật của tập con, class_source sampler, val_pr_auc, patience 8).
+  Arm: B0, B2, A00, A0, A6 (có thể thêm A1, A3).
+- **Bước 1 (thử khả thi)**: 10 %, ResNet50 bnfz, seed 2026. Báo cáo KID-E_d của GAN + ảnh mẫu + số lượng lọc / chọn
+  trước khi train classifier. Nếu GAN hỏng (ảnh vô nghĩa / gần như sao chép train), dừng và báo cáo, không đổi luật.
+- **Bước 2 (nếu bước 1 khả thi)**: 10 % và 25 %, 3 model × 3 seed. So sánh chính (khai báo trước, Holm trong mỗi mức dữ
+  liệu × model): A6 vs B0, A6 vs B2, A6 vs A00. Kèm đường hiệu quả theo lượng dữ liệu 10 % -> 25 % -> 100 % (100 % lấy
+  kết quả đã có). Báo cáo mọi cấu hình đã chạy, kể cả nếu ảnh sinh không có lợi.
+- **Giới hạn phải nêu**: thí nghiệm đặt ra SAU khi thấy kết quả 100 %; chỉ một bộ dữ liệu; GAN ít ảnh dễ nhớ ảnh train
+  (NC xử lý trùng gần, phải báo cáo số ảnh nghi vấn).
+
+### 5.4l Baseline mất cân bằng bằng hàm mất mát (BẢN NHÁP 14/12/2026, SAU kết quả 3 bộ dữ liệu, §5.4i, §5.4j; CHƯA chạy)
+
+Lý do: B0 / B2 chỉ là baseline lấy mẫu; thiếu baseline xử lý mất cân bằng bằng loss mà tài liệu hay dùng. Thêm hai arm,
+**chỉ ảnh thật** như B0 (xáo trộn thường, không sampler, không augmentation, không class weight), cùng mọi thiết lập
+còn lại (`fixed_steps`, head 5 epoch + fine-tune ≤ 30, val_pr_auc, patience 8, ngưỡng test 0,5):
+
+- **BF_focal**: focal loss (Lin et al., 2017), γ = 2, không trọng số α (α tương đương class weight).
+- **BL_logit_adj**: logit-adjusted loss (Menon et al., 2021), τ = 1, π = tỉ lệ dương của tập train; dự đoán dùng logit
+  gốc. Head vẫn là Dense(1, sigmoid): logit lấy lại bằng log(p / (1 − p)) (kẹp 1e-7).
+  Đối chiếu code chính thức (google-research/logit_adjustment, `utils.build_loss_fn`, chế độ `loss`): logits + log(π^τ)
+  rồi softmax CE, test dùng logit gốc, τ mặc định 1. Với 2 lớp softmax tương đương sigmoid trên z + τ·log(π / (1 − π))
+  -> trùng cách cài đặt ở đây.
+
+Tham số lấy theo bài gốc, **không dò trên val**. `.npz` ghi `loss`. Code: `engine/losses.py`.
+Chạy: cả 3 bộ dữ liệu × 3 model (ResNet50 bnfz) × 3 seed. So sánh (thêm vào cùng họ Holm trong mỗi model, và vào
+meta-analysis §5.4i): A6 vs BF_focal, A6 vs BL_logit_adj; mô tả thêm BF / BL vs B0 / B2. Báo cáo dù kết quả ra sao.
+
+### 5.4m Điểm vận hành theo recall (khai báo 14/12/2026, SAU khi xem kết quả test, TRƯỚC khi tính đầy đủ)
+
+- Lý do: recall ở ngưỡng 0,5 phụ thuộc độ lệch ngưỡng (ví dụ PCam ResNet50 seed 2026: A6 recall 0,866 nhưng
+  specificity 0,952 so với B0 0,733 / 0,988), không so sánh công bằng được.
+- Chỉ số (mọi arm, 3 bộ dữ liệu × 3 model × 3 seed, trên test):
+  - Sens @ Spec 90 % và 95 %: recall lớn nhất trên đường ROC test với FPR ≤ 0,10 / 0,05.
+  - Ngưỡng khoá trên val theo §5.4d (r* = 0,80 chính, 0,90 phụ): recall, specificity, PPV, số dương tính giả trên test.
+  - Kèm recall / specificity ở ngưỡng 0,5 để tham khảo.
+- Thống kê: trung bình ± SD theo seed; paired bootstrap (2.000 lần, cùng chỉ số mẫu cho mọi arm) trên ensemble 3 seed
+  cho Sens @ Spec 90 % / 95 %: A6 vs B0, B2, A0, A00, BF_focal, BL_logit_adj (nếu có), Holm trong mỗi bộ dữ liệu × model.
+- PHÂN TÍCH BỔ SUNG: chỉ số chính vẫn là AUPRC; không đổi họ Holm chính.
+
+### 5.4n Mức trùng giữa các tập chọn (14/12/2026, mô tả, không cần GPU)
+
+`scripts/rc_selection_overlap.py` (đọc `rc_selections/final.json`). Tỉ lệ trùng |X ∩ Y| / K:
+
+| Bộ dữ liệu, lớp | K | A6 ∩ A0 (Jaccard) | A6 ∩ A1 | A6 ∩ A3 |
+|---|---|---|---|---|
+| ISIC lành / ác | 618 / 148 | 0,49 (0,32) / 0,68 (0,51) | 0,92 / 0,93 | 0,86 / 0,87 |
+| RSNA âm / dương | 7.522 / 1.059 | 0,43 (0,27) / 0,45 (0,29) | 0,96 / 0,96 | 0,92 / 0,93 |
+| PCam âm / dương | 18.012 / 3.002 | 0,63 (0,46) / 0,48 (0,32) | 0,97 / 0,98 | 0,93 / 0,95 |
+
+A6 ∩ A0 ≈ tỉ lệ chọn (mức hai lần chọn ngẫu nhiên độc lập): A6 khác A0 khoảng một nửa số ảnh nhưng kết quả classifier
+không khác (§5.4i) -> ảnh sinh sau lọc gần như hoán đổi được. RDC chỉ đổi 2–8 % lựa chọn của TMU (A6 ∩ A1).
+
+### 5.4o Margin E_d có khớp margin classifier không (khai báo 14/12/2026, SAU kết quả §5.4i / §5.4n, TRƯỚC khi chạy)
+
+- Câu hỏi: tiêu chí chọn (TMU, RDC) tính trên E_d; giả thuyết là margin của E_d không phản ánh margin của classifier,
+  nên chọn theo E_d không giúp classifier (A6 ≈ A0 dù khác ~50 % ảnh, §5.4n).
+- Cách đo (`scripts/rc_margin_agreement.py`, chỉ dự đoán, không train, không dùng val / test): classifier B0 (chỉ ảnh
+  thật, seed 2026; ResNet50 bnfz) của 3 bộ dữ liệu × 3 model chấm pool ảnh sinh đã qua NC (bỏ trùng pixel với train và
+  trùng trong pool), mọi lớp; margin m = ±logit như E_d. Báo cáo theo lớp: Spearman ρ(E_d, classifier), ρ giữa các
+  classifier (mốc trần), tỉ lệ đồng ý gate m ≥ 0, mức trùng 25 % margin thấp nhất.
+- Tiêu chí đặt trước, theo trung vị ρ(E_d, classifier) qua 9 ô × 2 lớp:
+  - ρ < 0,5 -> giả thuyết được ủng hộ (E_d và classifier xếp hạng ảnh sinh khác nhau).
+  - ρ ≥ 0,8 -> bác bỏ: E_d xếp hạng gần như classifier, lý do A6 ≈ A0 nằm ở chỗ khác (ảnh hoán đổi được / ít thông tin).
+  - 0,5–0,8 -> một phần; so với ρ giữa các classifier: nếu ρ(E_d, clf) thấp hơn rõ (≥ 0,1) thì E_d lệch hơn mức các
+    classifier lệch nhau.
+- Giới hạn: B0 không thấy ảnh sinh khi train (đúng với "classifier chưa có ảnh sinh"), nhưng classifier của A6 thì có;
+  chỉ một seed. Phân tích mô tả, không vào họ Holm.
+- Chạy SAU chuỗi §5.4l (không song song GPU).
+
 ### 5.5 Còn để ngỏ
 
 - Xác minh "phù hợp bệnh học" bằng một bộ kiểm tra độc lập với E_d và một mẫu ảnh chọn cho bác sĩ xem.

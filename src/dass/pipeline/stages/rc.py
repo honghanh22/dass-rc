@@ -14,6 +14,7 @@ K_c = N_c (số ảnh thật train lớp c). Mọi cách chọn dùng chung ℰ_
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import math
 from dataclasses import replace
@@ -26,6 +27,9 @@ from ...config import Config
 from ...data.variants import VariantSpec, assert_clean_eval_sets, oversample_indices, prepare_variants
 from ...selection import IMBALANCED, OVERSAMPLE
 from ...selection.rc import (
+    RC_AUM_METHODS,
+    RC_AUMB_METHODS,
+    RC_CAL_METHODS,
     RC_DASS,
     RC_DASS_HARD,
     RC_RDC,
@@ -33,6 +37,7 @@ from ...selection.rc import (
     RC_TMU,
     NCResult,
     RCParams,
+    calibrated_gate,
     nc_check,
     nc_threshold,
     select_class,
@@ -46,6 +51,12 @@ log = logging.getLogger(__name__)
 # A00 (khai báo 09/12/2026, SAU kết quả thiết kế 1): ngẫu nhiên từ TOÀN BỘ pool thô của mỗi lớp, KHÔNG lọc (không NC,
 # không gate) và KHÔNG chọn -> đo tác dụng của bước lọc (A0 vs A00). Không thuộc RC_SELECTION_METHODS.
 RC_RAW_RANDOM = "A00_random_raw"
+# §5.4j (khai báo 13/12/2026, SAU kết quả 3 bộ dữ liệu): A0 / A6 với số bước mỗi epoch ×2 — cùng lựa chọn ảnh với
+# A0 / A6 (đọc từ rc_selections/final.json), chỉ khác số bước -> mỗi ảnh thật được thấy số lần như B0 / B2.
+RC_X2_METHODS = {"A0_random_x2": "A0_random", "A6_dass_rc_x2": RC_DASS}
+# §5.4l (khai báo 14/12/2026, SAU kết quả 3 bộ dữ liệu): baseline mất cân bằng bằng HÀM MẤT MÁT, chỉ ảnh thật như B0
+# (xáo trộn thường, không sampler): focal loss (γ = 2) và logit adjustment (τ = 1). Tham số theo bài gốc, không dò.
+RC_LOSS_METHODS = {"BF_focal": "focal", "BL_logit_adj": "logit_adj"}
 RC_TRAIN_METHODS = (IMBALANCED, OVERSAMPLE, *RC_SELECTION_METHODS, RC_RAW_RANDOM)
 
 
@@ -170,9 +181,22 @@ def params_tag(p: RCParams) -> str:
     return f"eta{p.eta:g}_mu{p.mu_percentile:g}_sig{p.sigma:g}_a{p.alpha:g}"
 
 
+def selection_fingerprint(layout, params: RCParams, methods: tuple[str, ...], k: dict[str, int], seed: int,
+                          confirmed: dict, rename: dict[str, str] | None) -> str:
+    """sha1 của mọi đầu vào quyết định kết quả chọn ảnh (cache theo kích thước + mtime, code theo nội dung)."""
+    from ...selection import rc as rc_mod
+
+    st = layout.rc_cache_npz.stat()
+    key = {"params": params.__dict__, "methods": list(methods), "k": k, "seed": seed, "confirmed": confirmed,
+           "rename": rename, "cache": [st.st_size, st.st_mtime_ns],
+           "code": hashlib.sha1(Path(rc_mod.__file__).read_bytes()).hexdigest()}
+    return hashlib.sha1(json.dumps(key, sort_keys=True, default=str).encode()).hexdigest()
+
+
 def select(cfg: Config, params: RCParams | None = None, methods: tuple[str, ...] = RC_SELECTION_METHODS,
            name: str = "final", ctx: Context | None = None,
-           difficulty: dict[str, np.ndarray] | None = None) -> Path:
+           difficulty: dict[str, np.ndarray] | None = None,
+           gate_override: dict[str, np.ndarray] | None = None, rename: dict[str, str] | None = None) -> Path:
     """Chọn ảnh cho mỗi lớp; ghi rc_selections/<name>.json = {"selections": {cách: {lớp: [tên]}}, "meta": …}."""
     ctx = ctx or Context.create(cfg, "rc-select")
     layout, classes = ctx.layout, cfg.data.class_names
@@ -182,10 +206,22 @@ def select(cfg: Config, params: RCParams | None = None, methods: tuple[str, ...]
     confirmed = read_json(layout.rc_nc_confirmed)
     if confirmed is None:
         raise RuntimeError(f"Chưa xác minh ảnh nghi vấn gần trùng: tạo {layout.rc_nc_confirmed} (xem rc_nc_review/)")
-    cache = np.load(layout.rc_cache_npz, allow_pickle=False)
     k = class_budget(ctx)
+    out = layout.rc_selections_dir / f"{name}.json"
+    # Dùng lại lần chọn trước nếu MỌI đầu vào giống hệt (chọn ảnh là tất định): tiết kiệm ~20 phút CPU mỗi lần job
+    # khởi động lại sau giới hạn 2 giờ GPU. Không áp dụng cho difficulty / gate_override (đầu vào là mảng tính lại).
+    fp = None
+    if difficulty is None and gate_override is None:
+        fp = selection_fingerprint(layout, params, methods, k, cfg.seed, confirmed, rename)
+        old = read_json(out, default=None)
+        if old and old.get("meta", {}).get("fingerprint") == fp:
+            log.info("Dùng lại %s (cùng tham số, cache, ngân sách, seed và code chọn ảnh)", out)
+            return out
+    cache = np.load(layout.rc_cache_npz, allow_pickle=False)
     sel: dict[str, dict[str, list[str]]] = {m: {} for m in methods}
     meta: dict = {"params": params.__dict__, "classes": {}}
+    if fp is not None:
+        meta["fingerprint"] = fp
     for c in classes:
         names = [str(n) for n in cache[f"{c}__pool_names"]]
         r = NCResult(tau=float(cache["tau"]), nn_dist=cache[f"{c}__nc_dist"], nn_index=cache[f"{c}__nc_index"],
@@ -197,7 +233,8 @@ def select(cfg: Config, params: RCParams | None = None, methods: tuple[str, ...]
         res = select_class(pool_emb=cache[f"{c}__pool_feat"], pool_logit=cache[f"{c}__pool_logit"],
                            real_emb=cache[f"{c}__real_feat"], real_logit=cache[f"{c}__real_logit"],
                            cls=ctx.class_idx(c), nc_keep=keep, k_target=k[c], params=params, seed=cfg.seed,
-                           methods=sel_methods, real_difficulty=None if difficulty is None else difficulty[c])
+                           methods=sel_methods, real_difficulty=None if difficulty is None else difficulty[c],
+                           gate_override=None if gate_override is None else gate_override[c])
         for m in sel_methods:
             sel[m][c] = [names[i] for i in res.selections[m]]
         if RC_RAW_RANDOM in methods:      # cùng ngân sách K_c với các cách chọn khác, lấy từ cả pool chưa lọc
@@ -208,7 +245,8 @@ def select(cfg: Config, params: RCParams | None = None, methods: tuple[str, ...]
                               "h": res.h, "mu": res.mu}
         log.info("Lớp %s: pool %d | sau NC %d | qua gate %d | ngân sách %d (thiếu %d) | h = %.4f | μ = %.3f", c,
                  len(names), int(keep.sum()), len(res.eligible), res.budget, res.shortfall, res.h, res.mu)
-    out = layout.rc_selections_dir / f"{name}.json"
+    if rename:
+        sel = {rename.get(m, m): v for m, v in sel.items()}
     out.parent.mkdir(parents=True, exist_ok=True)
     write_json_atomic(out, {"selections": sel, "meta": meta})
     return out
@@ -223,12 +261,17 @@ def _specs(ctx: Context, selection_file: Path, methods: list[str], suffix: str =
     specs: dict[str, VariantSpec] = {}
     if IMBALANCED in methods:
         specs[IMBALANCED] = VariantSpec()
+    for m, loss in RC_LOSS_METHODS.items():
+        if m in methods:
+            specs[m] = VariantSpec(loss=loss)
     if OVERSAMPLE in methods:
         real_min = ctx.train_paths[b.minority]
         n_extra = b.n_real[b.majority] - b.n_real[b.minority]
         specs[OVERSAMPLE] = VariantSpec(extra_real=[real_min[i] for i in oversample_indices(len(real_min), n_extra,
                                                                                              cfg.seed)])
-    rc_methods = [m for m in methods if m in RC_SELECTION_METHODS or m in (RC_DASS_HARD, RC_RAW_RANDOM)]
+    rc_methods = [m for m in methods
+                  if m in RC_SELECTION_METHODS or m in (RC_DASS_HARD, RC_RAW_RANDOM) or m in RC_AUM_METHODS or m in RC_AUMB_METHODS
+                  or m in RC_CAL_METHODS or m in RC_X2_METHODS]
     if rc_methods:
         saved = read_json(selection_file)["selections"]
         sizes = pool_size(ctx, cfg.rc.pool_mult)
@@ -238,8 +281,8 @@ def _specs(ctx: Context, selection_file: Path, methods: list[str], suffix: str =
                  for c in cfg.data.class_names}
         for m in rc_methods:
             specs[f"{m}{suffix}"] = VariantSpec(synth_by_class={c: [pools[c][n] for n in names]
-                                                                for c, names in saved[m].items()},
-                                                sampler="class_source")
+                                                                for c, names in saved[RC_X2_METHODS.get(m, m)].items()},
+                                                sampler="class_source", steps_mult=2 if m in RC_X2_METHODS else 1)
     return specs
 
 
@@ -415,3 +458,218 @@ def hard(cfg: Config, model: str, seeds: list[int] | None = None) -> None:
         log.info("Khoá ρ = %g (val AP = %.4f) -> %s", rho, best_ap, layout.rc_hard_json)
     sel = select(cfg, replace(base, rho=rho), (RC_DASS_HARD,), "final_hard", ctx=ctx, difficulty=diff)
     _train(cfg, ctx, model, seeds or cfg.classifier.seeds, _specs(ctx, sel, [RC_DASS_HARD]))
+
+
+
+# --------------------------------------------------------------------------------------------------- gate AUM (§5.4e)
+def _aum_items(cfg: Config, ctx: Context):
+    """Ảnh thật train + pool đã qua NC (cả hai lớp, KHÔNG gate m), theo thứ tự cố định."""
+    from ..pool import resolve_pool
+
+    layout, rc, classes = ctx.layout, cfg.rc, cfg.data.class_names
+    if not layout.rc_cache_npz.exists():
+        raise RuntimeError(f"Chưa có {layout.rc_cache_npz} -> chạy `dass rc-prepare` trước")
+    confirmed = read_json(layout.rc_nc_confirmed)
+    if confirmed is None:
+        raise RuntimeError(f"Chưa xác minh ảnh nghi vấn gần trùng: tạo {layout.rc_nc_confirmed}")
+    cache = np.load(layout.rc_cache_npz, allow_pickle=False)
+    sizes = pool_size(ctx, rc.pool_mult)
+    n_cls = len(classes)
+    paths: list[str] = []
+    labels, is_real, cls_of, pos_in_cls = [], [], [], []
+    pool_keep: dict[str, np.ndarray] = {}
+    for c in classes:
+        y = ctx.class_idx(c)
+        real = ctx.train_paths[c]
+        if len(real) != len(cache[f"{c}__real_logit"]):
+            raise RuntimeError(f"Lớp {c}: số ảnh thật khác rc_cache.npz")
+        names = [str(n) for n in cache[f"{c}__pool_names"]]
+        by_name = {Path(p).name: p for p in resolve_pool(ctx, c, sizes[c], cfg.generator.gen_seed + 7919 * y,
+                                                         False, label="_rc").final}
+        r = NCResult(tau=float(cache["tau"]), nn_dist=cache[f"{c}__nc_dist"], nn_index=cache[f"{c}__nc_index"],
+                     pixel_duplicate=cache[f"{c}__nc_pixel"], suspect=cache[f"{c}__nc_suspect"],
+                     pool_duplicate_of=cache[f"{c}__nc_dup_of"])
+        idx = {n: i for i, n in enumerate(names)}
+        pool_keep[c] = r.keep({idx[n] for n in confirmed.get(c, [])})
+        for i, p in enumerate(real):
+            paths.append(p)
+            labels.append(y), is_real.append(True), cls_of.append(c), pos_in_cls.append(i)
+        for i in np.flatnonzero(pool_keep[c]):
+            paths.append(by_name[names[i]])
+            labels.append(y), is_real.append(False), cls_of.append(c), pos_in_cls.append(int(i))
+    labels_a, real_a = np.array(labels), np.array(is_real)
+    cls_a, pos_a = np.array(cls_of), np.array(pos_in_cls)
+    if sorted(set(labels_a.tolist())) != list(range(n_cls)):     # lớp giả = n_cls phải không trùng lớp thật
+        raise ValueError(f"Nhãn lớp phải là 0..{n_cls - 1}, nhận {sorted(set(labels_a.tolist()))}")
+    n = len(paths)
+    return dict(paths=paths, labels=labels_a, real=real_a, cls=cls_a, pos=pos_a, pool_keep=pool_keep, cache=cache,
+                n=n, n_cls=n_cls)
+
+
+def _aum_report(cfg: Config, ctx: Context, it: dict, keep: np.ndarray, a_final: np.ndarray, report: dict,
+                out: dict, exclude: np.ndarray | None = None) -> None:
+    """Kiểm tra chỉ trên train (không val / test) + mặt nạ ảnh sinh đủ điều kiện theo pool."""
+    rc, cache = cfg.rc, it["cache"]
+    for c in cfg.data.class_names:
+        y = ctx.class_idx(c)
+        syn = (it["cls"] == c) & ~it["real"]
+        pk = it["pool_keep"][c]
+        pool_aum = np.full(len(pk), np.nan)
+        pool_aum[it["pos"][syn]] = a_final[syn]
+        elig = np.zeros(len(pk), bool)
+        elig[it["pos"][syn]] = keep[syn]
+        elig_m = pk & (class_margin_np(cache[f"{c}__pool_logit"], y) >= rc.delta)
+        real_c = (it["cls"] == c) & it["real"]
+        if exclude is not None:                            # AUM-bin: bỏ ảnh thật đã đổi nhãn (mẫu ngưỡng)
+            real_c &= ~exclude
+        m_real = class_margin_np(cache[f"{c}__real_logit"], y)[it["pos"][real_c]]
+        kept_real, hard = keep[real_c], m_real < 0
+        out.update({f"{c}__pool_aum": pool_aum, f"{c}__pool_eligible": elig})
+        report["classes"][c] = {
+            "after_nc": int(pk.sum()), "eligible_aum": int(elig.sum()), "eligible_m": int(elig_m.sum()),
+            "overlap": int((elig & elig_m).sum()), "real_kept": float(kept_real.mean()),
+            "real_hard_n": int(hard.sum()), "real_hard_kept": float(kept_real[hard].mean()) if hard.any() else None}
+        log.info("Lớp %s: sau NC %d | qua AUM %d | qua m ≥ 0 %d | chung %d | ảnh thật giữ %.1f %% | ảnh thật khó "
+                 "(m < 0) giữ %s / %d", c, int(pk.sum()), int(elig.sum()), int(elig_m.sum()),
+                 int((elig & elig_m).sum()), 100 * kept_real.mean(), report["classes"][c]["real_hard_kept"],
+                 int(hard.sum()))
+
+
+def aum_gate(cfg: Config) -> dict:
+    """AUM theo Pleiss et al. 2020: ảnh thật train + pool đã qua NC (cả hai lớp, KHÔNG gate m); 2 lần train, mỗi lần
+    N/(c+1) mẫu ngưỡng (không giao nhau) gán lớp giả; α = phân vị 99 % AUM mẫu ngưỡng của lần đó. Mỗi mẫu được chấm ở
+    lần nó KHÔNG là mẫu ngưỡng. Ghi rc_aum.npz + rc_aum.json. Chỉ train — không dự đoán val / test."""
+    from ...engine.aum import train_aum
+    from ...models.classifiers import resolve_model_name
+    from ...selection.aum import aum, threshold, threshold_sets, with_fake_class
+
+    ctx = Context.create(cfg, "rc-aum")
+    init_tensorflow(cfg)
+    layout, rc = ctx.layout, cfg.rc
+    it = _aum_items(cfg, ctx)
+    paths, labels_a, real_a, n, n_cls = it["paths"], it["labels"], it["real"], it["n"], it["n_cls"]
+    sets = threshold_sets(n, n_cls, seed=cfg.seed, runs=2)
+    log.info("AUM: %d ảnh thật + %d ảnh sinh (sau NC); 2 lần train, mỗi lần %d mẫu ngưỡng (lớp giả)",
+             int(real_a.sum()), int((~real_a).sum()), len(sets[0]))
+    model = resolve_model_name(rc.search_model)
+    a_final, alpha_of = np.full(n, np.nan), np.full(n, np.nan)
+    out: dict[str, np.ndarray] = {"labels": labels_a, "is_real": real_a}
+    report: dict = {"runs": [], "classes": {}}
+    for r_i, thr in enumerate(sets):
+        lab = with_fake_class(labels_a, thr, n_cls)
+        hist = train_aum(cfg, model, paths, lab, n_cls + 1, rc.search_seed + r_i, ctx.channels,
+                         layout.rc_aum_dir / f"run{r_i}")
+        a = aum(hist, lab)
+        alpha = threshold(a, thr)
+        scored = np.setdiff1d(np.arange(n), thr)
+        if r_i == 0:                                   # lần 1 chấm mọi mẫu không ngưỡng; lần 2 chấm mẫu ngưỡng lần 1
+            a_final[scored], alpha_of[scored] = a[scored], alpha
+        else:
+            a_final[sets[0]], alpha_of[sets[0]] = a[sets[0]], alpha
+        out.update({f"run{r_i}__aum": a, f"run{r_i}__threshold_idx": thr, f"run{r_i}__alpha": np.array(alpha)})
+        report["runs"].append({"alpha": alpha, "threshold_n": len(thr),
+                               "flagged_rate": float(np.mean(a[scored] <= alpha))})
+        log.info("Lần %d: α = %.3f | tỉ lệ bị đánh dấu sai nhãn %.1f %%", r_i + 1, alpha,
+                 100 * report["runs"][-1]["flagged_rate"])
+    keep = a_final > alpha_of                         # bài gốc §3 bước 5: AUM ≤ α -> sai nhãn
+    out.update({"aum": a_final, "alpha_of": alpha_of, "keep": keep})
+
+    _aum_report(cfg, ctx, it, keep, a_final, report, out)
+    np.savez(layout.rc_aum_npz, **out)
+    write_json_atomic(layout.rc_aum_npz.with_suffix(".json"), report)
+    return report
+
+
+def aum_gate_bin(cfg: Config) -> dict:
+    """AUM-bin (§5.4e, điều chỉnh sau khi AUM chuẩn thất bại): mẫu ngưỡng = ảnh THẬT đổi nhãn (tỉ lệ `aum_bin_frac`
+    mỗi lớp); sampler lớp × nguồn + augmentation; logit sigmoid; số epoch cố định; τ_c = phân vị q AUM của mẫu ngưỡng
+    mang nhãn c; 1 lần train (ảnh sinh không bao giờ là mẫu ngưỡng). Tiêu chí dùng được (chỉ train): tỉ lệ loại mẫu
+    ngưỡng giữ ngoài (hai nửa) ≥ 0,8 và ảnh thật đúng nhãn bị loại ≤ 0,2 mỗi lớp."""
+    from ...engine.aum import train_aum
+    from ...models.classifiers import resolve_model_name
+    from ...selection.aum import binary_aum, class_thresholds, flip, flip_sets, heldout_recall, keep_mask
+
+    ctx = Context.create(cfg, "rc-aum-bin")
+    init_tensorflow(cfg)
+    layout, rc = ctx.layout, cfg.rc
+    it = _aum_items(cfg, ctx)
+    if it["n_cls"] != 2:
+        raise ValueError("AUM-bin chỉ cho bài toán nhị phân")
+    labels, real, n = it["labels"], it["real"], it["n"]
+    idx = flip_sets(labels, real, rc.aum_bin_frac, seed=cfg.seed)
+    lab = flip(labels, idx)
+    is_thr = np.zeros(n, bool)
+    is_thr[idx] = True
+    groups = [np.flatnonzero((lab == y) & (real if src == "real" else ~real))
+              for y in (0, 1) for src in ("real", "synth")]
+    steps = math.ceil(int(real.sum()) / cfg.classifier.batch_size)
+    log.info("AUM-bin: %d ảnh thật (%d đổi nhãn) + %d ảnh sinh | %d + %d epoch | %d bước / epoch", int(real.sum()),
+             len(idx), int((~real).sum()), rc.aum_bin_head_epochs, rc.aum_bin_ft_epochs, steps)
+    hist = train_aum(cfg, resolve_model_name(rc.search_model), it["paths"], lab, 1, rc.search_seed, ctx.channels,
+                     layout.rc_aum_bin_dir, epochs=(rc.aum_bin_head_epochs, rc.aum_bin_ft_epochs), groups=groups,
+                     steps=steps)
+    a = binary_aum(hist, lab)
+    tau = class_thresholds(a, lab, idx, rc.aum_bin_quantile)
+    keep = keep_mask(a, lab, tau)
+    recall = heldout_recall(a, lab, idx, rc.aum_bin_quantile, seed=cfg.seed)
+    clean = real & ~is_thr
+    clean_flag = {c: float(1 - keep[clean & (it["cls"] == c)].mean()) for c in cfg.data.class_names}
+    ok = recall >= 0.8 and all(v <= 0.2 for v in clean_flag.values())
+    report: dict = {"tau": {str(k): v for k, v in tau.items()}, "heldout_flip_rejected": recall,
+                    "clean_real_flagged": clean_flag, "criteria_met": bool(ok), "classes": {},
+                    "epochs": [rc.aum_bin_head_epochs, rc.aum_bin_ft_epochs], "quantile": rc.aum_bin_quantile,
+                    "frac": rc.aum_bin_frac}
+    out: dict[str, np.ndarray] = {"logits": hist, "aum": a, "assigned": lab, "labels": labels, "is_real": real,
+                                  "threshold_idx": idx, "keep": keep, "tau": np.array([tau[0], tau[1]])}
+    log.info("τ: lớp 0 = %.3f | lớp 1 = %.3f | mẫu ngưỡng giữ ngoài bị loại %.1f %% | ảnh thật đúng nhãn bị loại %s",
+             tau[0], tau[1], 100 * recall, {c: f"{100 * v:.1f} %" for c, v in clean_flag.items()})
+    _aum_report(cfg, ctx, it, keep, a, report, out, exclude=is_thr)
+    log.info("Tiêu chí dùng được (≥ 80 %% / ≤ 20 %%): %s", "ĐẠT" if ok else "KHÔNG ĐẠT")
+    np.savez(layout.rc_aum_bin_npz, **out)
+    write_json_atomic(layout.rc_aum_bin_npz.with_suffix(".json"), report)
+    return report
+
+
+def aum_train(cfg: Config, model: str, seeds: list[int] | None = None, binary: bool = False) -> None:
+    """A0 / A6 với gate AUM (§5.4e): cùng phần chọn với A0 / A6 (η μ σ α đã khoá), gate = AUM > τ thay cho m ≥ 0.
+    `binary`: dùng AUM-bin (rc_aum_bin.npz, mã A0_random_aumb / A6_dass_rc_aumb); AUM-bin phải đạt tiêu chí."""
+    ctx = Context.create(cfg, f"rc-aum-train:{model}")
+    init_tensorflow(cfg)
+    layout = ctx.layout
+    npz, methods = (layout.rc_aum_bin_npz, RC_AUMB_METHODS) if binary else (layout.rc_aum_npz, RC_AUM_METHODS)
+    if not npz.exists():
+        raise RuntimeError(f"Chưa có {npz} -> chạy `dass rc-aum{' --bin' if binary else ''}` trước")
+    if binary and not read_json(npz.with_suffix(".json")).get("criteria_met"):
+        raise RuntimeError(f"AUM-bin KHÔNG đạt tiêu chí dùng được ({npz.with_suffix('.json')}) -> không train")
+    with np.load(npz) as z:
+        override = {c: z[f"{c}__pool_eligible"].astype(bool) for c in cfg.data.class_names}
+    inv = {base: new for new, base in methods.items()}
+    sel = select(cfg, methods=tuple(methods.values()), name="final_aumb" if binary else "final_aum", ctx=ctx,
+                 gate_override=override, rename=inv)
+    _train(cfg, ctx, model, seeds or cfg.classifier.seeds, _specs(ctx, sel, list(methods)))
+
+
+def cal_train(cfg: Config, model: str, seeds: list[int] | None = None) -> None:
+    """§5.4f: A0 / A6 với gate hiệu chỉnh theo ảnh thật (m ≥ phân vị ε của m ảnh thật train cùng lớp)."""
+    ctx = Context.create(cfg, f"rc-cal-train:{model}")
+    init_tensorflow(cfg)
+    layout, eps = ctx.layout, cfg.rc.cal_eps
+    with np.load(layout.rc_cache_npz, allow_pickle=False) as cache:
+        override, info = {}, {}
+        for c in cfg.data.class_names:
+            y = ctx.class_idx(c)
+            g, tau = calibrated_gate(cache[f"{c}__pool_logit"], cache[f"{c}__real_logit"], y, eps)
+            old = class_margin_np(cache[f"{c}__pool_logit"], y) >= cfg.rc.delta
+            override[c] = g
+            info[c] = {"tau": tau, "pass_cal": int(g.sum()), "pass_m0": int(old.sum()), "added": int((g & ~old).sum())}
+            log.info("Lớp %s: τ = %.3f (ε = %g) | qua gate hiệu chỉnh %d | qua m ≥ 0 %d | thêm %d (trước NC)", c, tau,
+                     eps, int(g.sum()), int(old.sum()), int((g & ~old).sum()))
+    write_json_atomic(layout.data_dir / "rc_cal_gate.json", {"eps": eps, "classes": info})
+    inv = {base: new for new, base in RC_CAL_METHODS.items()}
+    sel = select(cfg, methods=tuple(RC_CAL_METHODS.values()), name="final_cal", ctx=ctx, gate_override=override,
+                 rename=inv)
+    _train(cfg, ctx, model, seeds or cfg.classifier.seeds, _specs(ctx, sel, list(RC_CAL_METHODS)))
+
+
+def class_margin_np(logit: np.ndarray, y: int) -> np.ndarray:
+    return np.asarray(logit, dtype=np.float64) * (1.0 if y == 1 else -1.0)

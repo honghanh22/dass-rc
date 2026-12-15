@@ -70,12 +70,23 @@ def build_parser() -> argparse.ArgumentParser:
                         "predictions_superseded/ (không xoá) rồi train lại")
 
     sub.add_parser("rc-prepare", help="DASS-RC: pool mọi lớp, NC (Inception-v3), E_d -> rc_cache.npz + ảnh nghi vấn")
+    p = sub.add_parser("rc-aum", help="DASS-RC §5.4e: train bộ chấm AUM (train, không test) -> rc_aum[_bin].npz")
+    p.add_argument("--bin", action="store_true", help="AUM-bin: ảnh thật đổi nhãn làm mẫu ngưỡng, τ theo lớp")
     sub.add_parser("rc-select", help="DASS-RC: gate + TMU + RDC + greedy với tham số đã khoá -> rc_selections/")
     sub.add_parser("rc-search", help="DASS-RC: dò η -> (μ, σ) -> α trên VAL (rc.search_model, rc.search_seed)")
     p = sub.add_parser("rc-train", help="DASS-RC: train Imbalanced, ROS và 6 cách chọn (tham số đã khoá)")
     p.add_argument("--model", required=True, help=f"một trong {', '.join(MODEL_NAMES)}")
     p.add_argument("--seeds", type=int, nargs="+", help="mặc định: classifier.seeds")
     p.add_argument("--methods", nargs="+", help="mặc định: B0_imbalanced B2_ros A0_random … A6_dass_rc")
+
+    p = sub.add_parser("rc-aum-train", help="DASS-RC §5.4e: chọn A0 / A6 với gate AUM rồi train")
+    p.add_argument("--model", required=True, help=f"một trong {', '.join(MODEL_NAMES)}")
+    p.add_argument("--seeds", type=int, nargs="+", help="mặc định: classifier.seeds")
+    p.add_argument("--bin", action="store_true", help="dùng AUM-bin (rc_aum_bin.npz)")
+
+    p = sub.add_parser("rc-cal-train", help="DASS-RC §5.4f: A0 / A6 với gate m ≥ phân vị ε của ảnh thật, rồi train")
+    p.add_argument("--model", required=True, help=f"một trong {', '.join(MODEL_NAMES)}")
+    p.add_argument("--seeds", type=int, nargs="+", help="mặc định: classifier.seeds")
 
     p = sub.add_parser("rc-hard", help="DASS-RC A7: độ khó (B0 k-fold trên train) -> dò ρ trên VAL -> train A7")
     p.add_argument("--model", required=True, help=f"một trong {', '.join(MODEL_NAMES)}")
@@ -218,10 +229,16 @@ def main(argv: list[str] | None = None) -> None:
         from .pipeline.stages import rc
         if cmd == "rc-prepare":
             rc.prepare(cfg)
+        elif cmd == "rc-aum":
+            rc.aum_gate_bin(cfg) if args.bin else rc.aum_gate(cfg)
         elif cmd == "rc-select":
             print(rc.select(cfg))
         elif cmd == "rc-search":
             rc.search(cfg)
+        elif cmd == "rc-aum-train":
+            rc.aum_train(cfg, args.model, args.seeds, binary=args.bin)
+        elif cmd == "rc-cal-train":
+            rc.cal_train(cfg, args.model, args.seeds)
         elif cmd == "rc-hard":
             rc.hard(cfg, args.model, args.seeds)
         elif cmd == "rc-bal":

@@ -64,6 +64,10 @@ class Layout:
         self.rc_selections_dir = self.data_dir / "rc_selections"
         self.rc_difficulty_npz = self.data_dir / "rc_difficulty.npz"       # A7: độ khó ảnh thật train (k-fold B0)
         self.rc_hard_json = self.data_dir / "rc_hard.json"                 # A7: ρ đã khoá
+        self.rc_aum_npz = self.data_dir / "rc_aum.npz"                     # §5.4e: AUM + ngưỡng τ_c theo lớp
+        self.rc_aum_dir = self.results_dir / "rc_aum_train"               # §5.4e: trạng thái train tiếp được
+        self.rc_aum_bin_npz = self.data_dir / "rc_aum_bin.npz"             # §5.4e AUM-bin
+        self.rc_aum_bin_dir = self.results_dir / "rc_aum_bin_train"
         self.rc_bal_cache_npz = self.data_dir / "rc_bal_cache.npz"         # thiết kế 2: pool lớp thiểu số + NC + E_d
         self.rc_nc_dir = self.results_dir / "rc_nc_review"                 # ảnh nghi vấn để xác minh
         self.rc_search_pred_dir = self.results_dir / "rc_search_predictions"   # chỉ val, không dự đoán test

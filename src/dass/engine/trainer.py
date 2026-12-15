@@ -29,6 +29,7 @@ from ..data.variants import Variant, class_source_groups, count_real_train
 from ..evaluation.aggregate import archive_superseded_run, protocol_mismatch
 from ..models.classifiers import build_model, resolve_model_name
 from ..utils import code_version, read_json, save_npz_atomic, write_json_atomic
+from .losses import make_loss
 from .metrics import training_metrics
 
 log = logging.getLogger(__name__)
@@ -84,9 +85,16 @@ def _unfreeze(base, clf: ClassifierConfig) -> None:
                 layer.trainable = False
 
 
+def prior_positive(train_dir: str | Path, classes: dict[str, int]) -> float:
+    """Tỉ lệ lớp 1 trong tập train (logit adjustment)."""
+    n = {i: len(list((Path(train_dir) / c).iterdir())) for c, i in classes.items()}
+    return n[1] / sum(n.values())
+
+
 def fit_two_stage(model, base, train_ds, val_ds, *, clf: ClassifierConfig, class_weight: dict | None,
                   ckpt_path: Path, head_epochs: int, ft_epochs: int, with_pr_auc: bool = True,
-                  resume_dir: Path | None = None, steps_per_epoch: int | None = None) -> tuple[int, dict]:
+                  resume_dir: Path | None = None, steps_per_epoch: int | None = None,
+                  loss="binary_crossentropy") -> tuple[int, dict]:
     """Giai đoạn 1: chỉ train head. Giai đoạn 2: fine-tune toàn bộ, giữ epoch tốt nhất theo `clf.monitor`.
 
     Trả về (best_epoch của giai đoạn 2, history). `history`: metric từng epoch của giai đoạn 2 (khoá của Keras: `loss`,
@@ -98,16 +106,16 @@ def fit_two_stage(model, base, train_ds, val_ds, *, clf: ClassifierConfig, class
         return _fit_two_stage_resumable(model, base, train_ds, val_ds, clf=clf, class_weight=class_weight,
                                         ckpt_path=ckpt_path, head_epochs=head_epochs, ft_epochs=ft_epochs,
                                         with_pr_auc=with_pr_auc, resume_dir=resume_dir,
-                                        steps_per_epoch=steps_per_epoch)
+                                        steps_per_epoch=steps_per_epoch, loss=loss)
     base.trainable = False
-    model.compile(optimizer=tf.keras.optimizers.AdamW(clf.head_lr), loss="binary_crossentropy",
+    model.compile(optimizer=tf.keras.optimizers.AdamW(clf.head_lr), loss=loss,
                   jit_compile=getattr(model, "_dass_jit_compile", "auto"), metrics=training_metrics(with_pr_auc))
     head = model.fit(train_ds, validation_data=val_ds, epochs=head_epochs, class_weight=class_weight,
                      steps_per_epoch=steps_per_epoch, verbose=2)
 
     _unfreeze(base, clf)
     model.compile(optimizer=tf.keras.optimizers.AdamW(clf.ft_lr, weight_decay=clf.weight_decay),
-                  loss="binary_crossentropy", jit_compile=getattr(model, "_dass_jit_compile", "auto"),
+                  loss=loss, jit_compile=getattr(model, "_dass_jit_compile", "auto"),
                   metrics=training_metrics(with_pr_auc))
     ckpt_path.parent.mkdir(parents=True, exist_ok=True)
     callbacks = [
@@ -126,14 +134,15 @@ def fit_two_stage(model, base, train_ds, val_ds, *, clf: ClassifierConfig, class
 
 def _fit_two_stage_resumable(model, base, train_ds, val_ds, *, clf: ClassifierConfig, class_weight: dict | None,
                              ckpt_path: Path, head_epochs: int, ft_epochs: int, with_pr_auc: bool,
-                             resume_dir: Path, steps_per_epoch: int | None = None) -> tuple[int, dict]:
+                             resume_dir: Path, steps_per_epoch: int | None = None,
+                             loss="binary_crossentropy") -> tuple[int, dict]:
     resume_dir.mkdir(parents=True, exist_ok=True)
     head_done = resume_dir / "head_done.weights.h5"
     head_state = resume_dir / "head_history.json"
     ckpt_path.parent.mkdir(parents=True, exist_ok=True)
 
     base.trainable = False
-    model.compile(optimizer=tf.keras.optimizers.AdamW(clf.head_lr), loss="binary_crossentropy",
+    model.compile(optimizer=tf.keras.optimizers.AdamW(clf.head_lr), loss=loss,
                   jit_compile=getattr(model, "_dass_jit_compile", "auto"), metrics=training_metrics(with_pr_auc))
     model.optimizer.build(model.trainable_variables)   # tạo biến optimizer trước -> BackupAndRestore nạp lại được
     if head_done.exists():
@@ -147,7 +156,7 @@ def _fit_two_stage_resumable(model, base, train_ds, val_ds, *, clf: ClassifierCo
 
     _unfreeze(base, clf)
     model.compile(optimizer=tf.keras.optimizers.AdamW(clf.ft_lr, weight_decay=clf.weight_decay),
-                  loss="binary_crossentropy", jit_compile=getattr(model, "_dass_jit_compile", "auto"),
+                  loss=loss, jit_compile=getattr(model, "_dass_jit_compile", "auto"),
                   metrics=training_metrics(with_pr_auc))
     model.optimizer.build(model.trainable_variables)
     best = ResumableBest(clf.monitor, clf.early_stop_patience, ckpt_path, resume_dir / "ft_state.json")
@@ -187,6 +196,10 @@ def train_classifier(cfg: Config, layout: Layout, model_name: str, variant: Vari
     names = cfg.data.class_names
     train_dir, val_dir = variant.dir / "train", variant.dir / "val"
     steps = math.ceil(count_real_train(train_dir, names) / clf.batch_size) if clf.fixed_steps else None
+    if variant.steps_mult != 1:
+        if steps is None:
+            raise ValueError(f"{variant.tag}: steps_mult cần classifier.fixed_steps")
+        steps *= variant.steps_mult       # §5.4j: mỗi ảnh thật được thấy số lần như B0 dù nửa batch là ảnh sinh
     if variant.sampler == "class_source":
         if variant.augment or variant.class_weight or steps is None:
             raise ValueError(f"{variant.tag}: sampler lớp × nguồn cần fixed_steps và không dùng augment / class weight")
@@ -201,13 +214,14 @@ def train_classifier(cfg: Config, layout: Layout, model_name: str, variant: Vari
         raise ValueError(f"sampler không hợp lệ: {variant.sampler}")
     val_ds = build_dataset(val_dir, names, clf.size, clf.batch_size, channels, preprocess, shuffle=False)
     class_weight = compute_class_weight_from_dir(train_dir, cfg.data.classes) if variant.class_weight else None
+    loss = make_loss(variant.loss, prior_positive(train_dir, cfg.data.classes) if variant.loss == "logit_adj" else None)
     ckpt = layout.clf_ckpt / f"{model_name}__{variant.tag}__s{seed}.weights.h5"
     # train tiếp được theo epoch nếu bị ngắt (một lần train của bộ dữ liệu lớn có thể dài hơn giới hạn giờ GPU);
     # chạy liền một mạch cho kết quả như bản không resume
     best_epoch, history = fit_two_stage(model, base, train_ds, val_ds, clf=clf, class_weight=class_weight,
                                         ckpt_path=ckpt, head_epochs=clf.head_epochs, ft_epochs=clf.ft_epochs,
                                         resume_dir=layout.clf_ckpt / f"{ckpt.name.removesuffix('.weights.h5')}_resume",
-                                        steps_per_epoch=steps)
+                                        steps_per_epoch=steps, loss=loss)
     if clf.save_weights_to_drive:
         shutil.copy2(ckpt, layout.clf_dir / ckpt.name)
     return model, preprocess, best_epoch, history
@@ -288,7 +302,7 @@ def run_experiments(cfg: Config, layout: Layout, model_name: str, variants: dict
                             k=cfg.selection.pool_mult, seed=seed, best_epoch=best_epoch, augment=variant.augment,
                             class_weight=variant.class_weight, monitor=cfg.classifier.monitor,
                             sampler=variant.sampler, fixed_steps=cfg.classifier.fixed_steps,
-                            code_version=code or "",
+                            steps_mult=variant.steps_mult, loss=variant.loss, code_version=code or "",
                             dass_version=__version__, **history_arrays(history))
             if predict_test:
                 log.info("test ROC-AUC = %.4f | đã lưu %s", roc_auc_score(y_test, p_test), out.name)

@@ -199,6 +199,13 @@ class RCConfig:
     # A7 (sau kết quả A0–A6): w(x) = (1 − ρ)/N + ρ·d(x)/Σd, d = loss B0 dự đoán chéo k-fold trên train
     rho_grid: list[float] = field(default_factory=lambda: [0.25, 0.5, 0.75])
     difficulty_folds: int = 5
+    # §5.4e AUM-bin: mẫu ngưỡng = ảnh thật đổi nhãn, τ theo lớp, sampler lớp × nguồn, số epoch cố định
+    aum_bin_frac: float = 1 / 3
+    aum_bin_head_epochs: int = 5
+    aum_bin_ft_epochs: int = 5
+    aum_bin_quantile: float = 99.0
+    # §5.4f: gate m ≥ phân vị ε của m ảnh thật train cùng lớp
+    cal_eps: float = 0.1
 
 
 @dataclass

@@ -49,6 +49,24 @@ RC_SELECTION_METHODS = (RC_RANDOM, RC_TMU, RC_RDC, RC_TMU_POOLCOV, RC_MAXMARGIN_
 # A7 (khai báo 09/12/2026, SAU khi xem kết quả test A0–A6): như A6 nhưng RDC có trọng số theo độ khó của ảnh thật.
 # Tách khỏi RC_SELECTION_METHODS để file lựa chọn / kết quả của A0–A6 không đổi.
 RC_DASS_HARD = "A7_dass_rc_hard"
+# §5.4e: gate AUM thay cho m ≥ 0 (cùng phần chọn với A0 / A6); mã mới, không đổi mã cũ
+RC_RANDOM_AUM = "A0_random_aum"
+RC_DASS_AUM = "A6_dass_rc_aum"
+RC_AUM_METHODS = {RC_RANDOM_AUM: RC_RANDOM, RC_DASS_AUM: RC_DASS}
+# §5.4e AUM-bin (điều chỉnh: ảnh thật đổi nhãn, τ theo lớp)
+RC_AUMB_METHODS = {"A0_random_aumb": RC_RANDOM, "A6_dass_rc_aumb": RC_DASS}
+# §5.4f gate hiệu chỉnh theo ảnh thật (m ≥ phân vị ε của ảnh thật cùng lớp)
+RC_CAL_METHODS = {"A0_random_cal": RC_RANDOM, "A6_dass_rc_cal": RC_DASS}
+
+
+def calibrated_gate(pool_logit: np.ndarray, real_logit: np.ndarray, cls: int, eps: float) -> tuple[np.ndarray, float]:
+    """§5.4f: τ = phân vị ε của m trên ảnh thật lớp `cls`; trả về (mặt nạ m_pool ≥ τ, τ)."""
+    if not 0.0 < eps < 1.0:
+        raise ValueError("eps phải trong (0, 1)")
+    m_real = class_margin(real_logit, cls)
+    m_real = m_real[np.isfinite(m_real)]
+    tau = float(np.quantile(m_real, eps))
+    return class_margin(pool_logit, cls) >= tau, tau
 
 
 # ----------------------------------------------------------------------------------------------- tiện ích khoảng cách
@@ -418,14 +436,19 @@ class ClassSelection:
 def select_class(*, pool_emb: np.ndarray, pool_logit: np.ndarray, real_emb: np.ndarray, real_logit: np.ndarray,
                  cls: int, nc_keep: np.ndarray, k_target: int, params: RCParams, seed: int,
                  methods: tuple[str, ...] = RC_SELECTION_METHODS, bandwidth_seed: int = 0,
-                 real_difficulty: np.ndarray | None = None) -> ClassSelection:
+                 real_difficulty: np.ndarray | None = None,
+                 gate_override: np.ndarray | None = None) -> ClassSelection:
     """Chạy toàn bộ bước 2–5 cho lớp `cls`; mọi biến thể dùng chung ℰ_c và ngân sách K.
-    `real_difficulty` (cùng thứ tự ảnh thật): chỉ cần cho A7."""
+    `real_difficulty` (cùng thứ tự ảnh thật): chỉ cần cho A7. `gate_override` (mặt nạ theo pool): thay gate m ≥ δ
+    (§5.4e, gate AUM); NC vẫn áp dụng."""
     pool_e = l2n(pool_emb)
     real_e = l2n(real_emb)
     m_pool = class_margin(pool_logit, cls)
     m_real = class_margin(real_logit, cls)
-    ok = valid_rows(pool_e) & np.isfinite(m_pool) & np.asarray(nc_keep, dtype=bool) & gate(m_pool, params.delta)
+    g = gate(m_pool, params.delta) if gate_override is None else np.asarray(gate_override, dtype=bool)
+    if g.shape != m_pool.shape:
+        raise ValueError(f"gate_override {g.shape} khác kích thước pool {m_pool.shape}")
+    ok = valid_rows(pool_e) & np.isfinite(m_pool) & np.asarray(nc_keep, dtype=bool) & g
     eligible = np.flatnonzero(ok)
     real_ok = valid_rows(real_e) & np.isfinite(m_real)
     anchors = real_e[real_ok]

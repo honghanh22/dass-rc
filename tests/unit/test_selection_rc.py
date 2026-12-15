@@ -226,3 +226,34 @@ def test_gray_ssim_and_screen():
     np.testing.assert_array_equal(out, [True, False, False, False])        # không nghi vấn -> không xét
     with pytest.raises(ValueError):
         ssim_screen(sus, np.zeros(3), 0.5)
+
+
+def test_gate_override_replaces_margin_gate_keeps_nc():
+    """§5.4e: gate AUM thay m ≥ 0 nhưng NC vẫn áp dụng; ảnh m < 0 được giữ nếu gate cho qua."""
+    rng = np.random.default_rng(2)
+    pool_logit = np.r_[-np.ones(10), np.ones(10)]
+    keep = np.ones(20, dtype=bool)
+    keep[0] = False
+    override = np.zeros(20, dtype=bool)
+    override[:6] = True
+    res = select_class(pool_emb=rng.normal(size=(20, 4)), pool_logit=pool_logit, real_emb=rng.normal(size=(10, 4)),
+                       real_logit=np.ones(10), cls=1, nc_keep=keep, k_target=3, params=RCParams(), seed=0,
+                       methods=(RC_RANDOM, RC_DASS), gate_override=override)
+    assert res.eligible.tolist() == [1, 2, 3, 4, 5]
+    with pytest.raises(ValueError):
+        select_class(pool_emb=rng.normal(size=(20, 4)), pool_logit=pool_logit, real_emb=rng.normal(size=(10, 4)),
+                     real_logit=np.ones(10), cls=1, nc_keep=keep, k_target=3, params=RCParams(), seed=0,
+                     gate_override=override[:5])
+
+
+def test_calibrated_gate_quantile_of_real_margin():
+    from dass.selection.rc import calibrated_gate
+
+    real = np.linspace(-1.0, 3.0, 101)                    # lớp 1: m = z
+    g, tau = calibrated_gate(np.array([-0.7, -0.5, 0.0]), real, cls=1, eps=0.1)
+    assert tau == pytest.approx(-0.6)
+    assert g.tolist() == [False, True, True]
+    g0, tau0 = calibrated_gate(np.array([0.5]), -real, cls=0, eps=0.1)   # lớp 0: m = −z
+    assert tau0 == pytest.approx(-0.6) and g0.tolist() == [True]
+    with pytest.raises(ValueError):
+        calibrated_gate(real, real, 1, 0.0)
