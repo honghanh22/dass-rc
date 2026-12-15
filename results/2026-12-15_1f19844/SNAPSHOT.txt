@@ -1,0 +1,7 @@
+status: PARTIAL
+date: 2026-12-15
+code commit: 1f19844
+command: python scripts/paper_tables.py --root /data/honghanh/results --out <dir> (n_boot=2000, boot_seed=2026)
+missing: PCam BF_focal / BL_logit_adj have 4 of 9 runs (ConvNeXtTiny+SwinT seed 2027; all models seed 2028 pending GPU);
+         PCam comparisons against BF/BL are therefore not reported.
+selection check: scripts/verify_rc_selection.py reproduced final.json for ISIC (6 methods), RSNA and PCam (A0, A6).
