@@ -149,11 +149,12 @@ All stages resume after an interruption; finished runs are skipped. Configuratio
 | `checkpoints_<run_tag>/data/rc_params.json` | locked η, μ, σ, α |
 | `results_<run_tag>/predictions/<model>__<method>_k3__s<seed>.npz` | validation / test labels and probabilities, best epoch, protocol, code version |
 | `results_<run_tag>/run_manifest.json` | per stage: git commit, resolved configuration, library versions |
-| `summary.csv` | mean ± SD over seeds: AP, ROC-AUC, Sens@Spec90/95, sensitivity, specificity, MCC, F1 |
+| `summary.csv` | mean ± SD over seeds: AP, ROC-AUC, Sens@Spec90/95, and sensitivity, specificity, precision, F1, balanced accuracy, MCC at two thresholds (suffix `_valmcc`, `_t05`); `thr_valmcc` = validation threshold |
 | `paired_bootstrap.csv` | ΔAP and ΔROC-AUC, 95 % CI, p, Holm-adjusted p |
 
-AP is `sklearn.metrics.average_precision_score`. Threshold-dependent metrics use, per run, the validation threshold
-that maximises MCC. Paired tests use the seed ensemble (mean probability over 3 seeds) and a class-stratified bootstrap
+AP is `sklearn.metrics.average_precision_score`. Threshold-dependent metrics are reported at two thresholds: per run,
+the validation threshold that maximises MCC (`_valmcc`, primary), and a fixed 0.5 (`_t05`, secondary; sensitive to
+calibration, not used to rank methods). Paired tests use the seed ensemble (mean probability over 3 seeds) and a class-stratified bootstrap
 (2,000 resamples), with Holm correction within each dataset × backbone × metric.
 
 ## Results

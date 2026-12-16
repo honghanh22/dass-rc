@@ -72,3 +72,35 @@ def test_groups_reject_missing_source(split_dirs):
     assemble_variant(out, pp, split, "pos", synth_by_class={"pos": synth["pos"]})
     with pytest.raises(ValueError, match="rỗng"):
         class_source_groups(out / "train", ["neg", "pos"])
+
+
+def test_two_thresholds_selects_on_val_and_applies_to_test():
+    from dass.evaluation.classification import binary_metrics, metrics_at_two_thresholds
+    y_val, p_val = np.array([0, 0, 1, 1]), np.array([0.1, 0.2, 0.3, 0.4])   # t* val = 0.3
+    y_te, p_te = np.array([0, 1, 0, 1]), np.array([0.25, 0.35, 0.6, 0.9])
+    m = metrics_at_two_thresholds(y_val, p_val, y_te, p_te)
+    assert m["thr_valmcc"] == pytest.approx(0.3)
+    ref = binary_metrics(y_te, p_te, 0.3)
+    assert m["mcc_valmcc"] == pytest.approx(ref["mcc"]) and m["sensitivity_valmcc"] == 1.0
+    ref05 = binary_metrics(y_te, p_te, 0.5)
+    for k in ("sensitivity", "specificity", "precision", "f1", "balanced_accuracy", "mcc"):
+        assert m[f"{k}_t05"] == pytest.approx(ref05[k])
+    # đổi test không làm đổi ngưỡng (ngưỡng chỉ phụ thuộc val)
+    assert metrics_at_two_thresholds(y_val, p_val, 1 - y_te, p_te[::-1])["thr_valmcc"] == m["thr_valmcc"]
+
+
+def test_two_thresholds_boundary_uses_ge():
+    # xác suất test đúng bằng ngưỡng phải tính là dương (p >= t), ở cả ngưỡng val và 0,5
+    from dass.evaluation.classification import metrics_at_two_thresholds
+    y_val, p_val = np.array([0, 0, 1, 1]), np.array([0.1, 0.2, 0.3, 0.4])   # t* val = 0.3
+    y_te, p_te = np.array([1, 1, 0, 0]), np.array([0.3, 0.5, 0.29, 0.49995])
+    m = metrics_at_two_thresholds(y_val, p_val, y_te, p_te)
+    assert m["sensitivity_valmcc"] == 1.0 and m["specificity_valmcc"] == 0.5
+    assert m["sensitivity_t05"] == 0.5 and m["specificity_t05"] == 1.0
+
+
+def test_max_mcc_threshold_single_class_val_and_empty():
+    p = np.array([0.2, 0.5, 0.7])
+    assert max_mcc_threshold(np.ones(3, int), p) == pytest.approx(0.2)    # toàn dương -> t = min(p)
+    assert max_mcc_threshold(np.zeros(3, int), p) == pytest.approx(0.7)   # toàn âm -> t = max(p)
+    assert max_mcc_threshold(np.array([], int), np.array([])) == 0.5

@@ -25,7 +25,9 @@ METRIC_LABELS = {"roc_auc": "AUC", "pr_auc": "PR-AUC", "f1": "F1", "sensitivity"
 
 def max_mcc_threshold(y_val: np.ndarray, p_val: np.ndarray) -> float:
     """Ngưỡng t* tối đa MCC trên VAL (khoá trước test). Ứng viên = các giá trị xác suất phân biệt (dự đoán dương khi
-    p ≥ t). Hoà MCC -> sensitivity cao hơn -> ngưỡng lớn hơn (quy tắc cố định)."""
+    p ≥ t). Hoà MCC -> sensitivity cao hơn -> ngưỡng lớn hơn (quy tắc cố định, so sánh bộ (MCC, sens, t)).
+    Val chỉ một lớp: MCC = 0 với mọi t nên quyết định bởi sens -> toàn dương: t = min(p); toàn âm: t = max(p).
+    Val rỗng -> 0.5."""
     y = np.asarray(y_val).astype(int)
     p = np.asarray(p_val, dtype=np.float64)
     best: tuple[float, float, float] | None = None
@@ -57,3 +59,20 @@ def binary_metrics(y_true: np.ndarray, y_prob: np.ndarray, thr: float = 0.5) -> 
             "macro_f1": float(f1_score(y_true, y_pred, average="macro", zero_division=0)),
             "balanced_accuracy": float(balanced_accuracy_score(y_true, y_pred)),
             "mcc": float(matthews_corrcoef(y_true, y_pred))}
+
+
+# metric phụ thuộc ngưỡng báo cáo song song ở hai ngưỡng (AP/AUC không phụ thuộc ngưỡng nên không lặp lại)
+THRESHOLD_METRICS = ("sensitivity", "specificity", "precision", "f1", "balanced_accuracy", "mcc")
+
+
+def metrics_at_two_thresholds(y_val: np.ndarray, p_val: np.ndarray, y_test: np.ndarray,
+                                p_test: np.ndarray, fixed: float = 0.5) -> dict[str, float]:
+    """Metric TEST tại (a) ngưỡng cố định `fixed` (hậu tố `_t05`) và (b) ngưỡng tối đa MCC chọn CHỈ trên val
+    (`max_mcc_threshold(y_val, p_val)`, hậu tố `_valmcc`), áp nguyên vào test. y_test/p_test không bao giờ được
+    dùng để chọn ngưỡng. Trả thêm `thr_valmcc` (ngưỡng đã chọn)."""
+    thr = max_mcc_threshold(y_val, p_val)
+    out: dict[str, float] = {"thr_valmcc": float(thr)}
+    for suffix, t in (("t05", fixed), ("valmcc", thr)):
+        m = binary_metrics(y_test, p_test, t)
+        out |= {f"{k}_{suffix}": m[k] for k in THRESHOLD_METRICS}
+    return out

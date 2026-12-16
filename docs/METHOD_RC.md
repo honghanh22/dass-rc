@@ -71,6 +71,10 @@ trên đúng backbone + seed của kết quả đầu tiên nên kết quả đ�
   xáo lại sau mỗi lượt, lặp khi cạn. BCE, không class weight, không augmentation.
 - Chọn epoch theo `val_pr_auc`. Chỉ số chính: AP (sklearn `average_precision_score`). Ngưỡng: tối đa MCC trên val của
   từng lần chạy (hoà -> sensitivity cao hơn -> ngưỡng lớn hơn), khoá trước test.
+- Ngưỡng cố định 0,5 (khai báo 16/12/2026, SAU khi đã xem kết quả test ở cả hai ngưỡng; người dùng quyết định): bảng
+  kết quả báo cáo Sens, Spec, Precision, F1, BAcc, MCC ở CẢ ngưỡng max-MCC trên val (như trên) và ngưỡng 0,5, ghi rõ
+  nhãn từng ngưỡng. AP / AUC không phụ thuộc ngưỡng nên không đổi; kiểm định (bootstrap ΔAP + Holm) không đổi. Ngưỡng
+  0,5 nhạy với hiệu chỉnh xác suất (ví dụ RSNA B0 / BF sens khoảng 0,25), nên không dùng để xếp hạng phương pháp.
 - Paired bootstrap ΔAP (2.000 lần, phân tầng theo lớp, lấy mẫu theo ẢNH — chưa theo bệnh nhân / WSI), Holm riêng cho
   RQ1–RQ3.
 

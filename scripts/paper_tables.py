@@ -7,7 +7,9 @@ Every number comes from `results_<run_tag>/predictions/<model>__<method>_k3__s<s
 Outputs (written to --out):
   per_seed_metrics.csv   one row per (dataset, model, method, seed): AP (= PR-AUC, sklearn average precision),
                          ROC-AUC, Sens@Spec90 / Sens@Spec95 (threshold-free, from the test ROC curve) and
-                         threshold metrics at the validation max-MCC threshold (`evaluation.threshold_rule`).
+                         threshold metrics (Sens, Spec, Precision, F1, BAcc, MCC) side by side at two thresholds:
+                         `*_t05` = fixed 0.5, `*_valmcc` = max-MCC threshold chosen on validation only
+                         (`thr_valmcc`) and applied unchanged to test.
   summary.csv            mean and SD over seeds.
   paired_bootstrap.csv   paired, class-stratified bootstrap of ΔAP and ΔROC-AUC on seed-ensembled predictions
                          (mean probability over the seeds; only cells with every seed present), 95 % CI,
@@ -29,7 +31,7 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import average_precision_score, roc_auc_score, roc_curve
 
-from dass.evaluation.classification import binary_metrics, max_mcc_threshold
+from dass.evaluation.classification import THRESHOLD_METRICS, metrics_at_two_thresholds
 from dass.evaluation.statistics import holm_adjust, paired_bootstrap_auc
 
 RUNS = {"ISIC": "ISIC2016/results_isic_rc1", "RSNA": "RSNA/results_rsna_rc1", "PCam": "PCam/results_pcam_rc1"}
@@ -77,14 +79,11 @@ def main() -> None:
                 preds = [(s, d) for s, d in preds if d is not None]
                 for s, d in preds:
                     y, p = d["y_test"], d["p_test"]
-                    thr = max_mcc_threshold(d["y_val"], d["p_val"])
-                    m = binary_metrics(y, p, thr)
+                    m = metrics_at_two_thresholds(d["y_val"], d["p_val"], y, p)
                     rows.append({"dataset": ds, "model": model, "method": method, "seed": s,
                                  "ap": average_precision_score(y, p), "roc_auc": roc_auc_score(y, p),
                                  "sens_at_spec90": sens_at_spec(y, p, 0.90), "sens_at_spec95": sens_at_spec(y, p, 0.95),
-                                 "val_mcc_threshold": thr, "sensitivity": m["sensitivity"],
-                                 "specificity": m["specificity"], "mcc": m["mcc"], "f1": m["f1"],
-                                 "balanced_accuracy": m["balanced_accuracy"], "file": d["file"]})
+                                 **m, "file": d["file"]})
                 if len(preds) == len(SEEDS):
                     y = preds[0][1]["y_test"]
                     if any(not np.array_equal(y, d["y_test"]) for _, d in preds):
@@ -92,7 +91,8 @@ def main() -> None:
                     ens[(ds, model, method)] = (y, np.mean([d["p_test"] for _, d in preds], axis=0))
     per_seed = pd.DataFrame(rows)
     per_seed.to_csv(args.out / "per_seed_metrics.csv", index=False)
-    metrics = ["ap", "roc_auc", "sens_at_spec90", "sens_at_spec95", "sensitivity", "specificity", "mcc", "f1"]
+    metrics = ["ap", "roc_auc", "sens_at_spec90", "sens_at_spec95"] + [
+        f"{k}_{s}" for s in ("t05", "valmcc") for k in THRESHOLD_METRICS]
     g = per_seed.groupby(["dataset", "model", "method"], sort=False)
     summary = g[metrics].agg(["mean", "std"])
     summary.columns = [f"{a}_{b}" for a, b in summary.columns]
