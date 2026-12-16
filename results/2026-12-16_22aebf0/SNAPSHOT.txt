@@ -1,0 +1,8 @@
+status: COMPLETE
+date: 2026-12-16
+code commit: 22aebf0
+command: python scripts/paper_tables.py --root /data/honghanh/results --out <dir> (n_boot=2000, boot_seed=2026)
+coverage: 3 datasets x 3 backbones x 11 methods x 3 seeds = 297 runs, all present.
+note: PCam BF_focal / BL_logit_adj for ConvNeXtTiny+SwinT seed 2027 and all backbones seed 2028 (10 runs) were trained
+      on Google Colab GPU at commit c5fd30f (METHOD_RC §5.4l); all other runs on the server.
+columns: threshold metrics carry _valmcc (validation max-MCC threshold, primary) and _t05 (fixed 0.5, secondary).

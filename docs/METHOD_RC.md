@@ -400,6 +400,11 @@ Colab GPU** với cùng commit `c5fd30f`, cùng config (`configs/server/pcam_rc.
 seed, cùng dữ liệu (`pcam_imb6.h5`, split, `rc_cache.npz`, tham số đã khoá được chép nguyên từ server). Phiên bản
 TensorFlow / Keras và loại GPU khác server (ghi trong log từng job) -> kết quả không trùng từng bit; 4 job PCam đã chạy
 trên server giữ nguyên. Bảng kết quả ghi rõ job nào chạy trên Colab; không chạy lại job nào đã có.
+- Thực hiện (16/12/2026): 5 job chạy xong trên Colab; job 1–2 GPU T4, job 3–5 A100-SXM4-80GB. Colab cài sẵn
+  keras-hub mới không có preset Swin-T nên cố định `keras-hub==0.32.0` (như server); TF 2.21 / Keras 3.15. 10 file
+  `.npz` (BF_focal, BL_logit_adj) đều ghi `code_version` c5fd30f, `test_files` / `y_test` / `y_val` trùng B0 cùng model
+  và seed; chép vào `results_pcam_rc1[_bnfz]/predictions/`, log ở `/data/honghanh/colab_results_in/`. Bảng đầy đủ:
+  `results/2026-12-16_22aebf0/`.
 
 ### 5.4m Điểm vận hành theo recall (khai báo 14/12/2026, SAU khi xem kết quả test, TRƯỚC khi tính đầy đủ)
 
