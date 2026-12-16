@@ -1,0 +1,291 @@
+% Tài liệu tham khảo của DASS-RC. Chỉ ghi các trường đã chắc chắn; DOI chỉ ghi khi biết chắc.
+% 7 mục CosSIF, HistoGAN, Xue 2019, Ye 2020, SMSG-GAN, LiBaGS, Submodlib đã đối chiếu Crossref / arXiv / Springer (16/12/2026).
+
+% ---------------------------------------------------------------- 1. Lọc / chọn ảnh GAN
+@article{islam2024cossif,
+  author  = {Islam, Mominul and Zunair, Hasib and Mohammed, Nabeel},
+  title   = {{CosSIF}: Cosine similarity-based image filtering to overcome low inter-class variation in synthetic medical image datasets},
+  journal = {Computers in Biology and Medicine},
+  volume  = {172},
+  pages   = {108317},
+  year    = {2024},
+  doi     = {10.1016/j.compbiomed.2024.108317},
+  eprint  = {2307.13842},
+  archivePrefix = {arXiv}
+}
+
+@article{xue2021histogan,
+  author  = {Xue, Yuan and Ye, Jiarong and Zhou, Qianying and Long, L. Rodney and Antani, Sameer and Xue, Zhiyun and Cornwell, Carl and Zaino, Richard and Cheng, Keith C. and Huang, Xiaolei},
+  title   = {Selective synthetic augmentation with {HistoGAN} for improved histopathology image classification},
+  journal = {Medical Image Analysis},
+  volume  = {67},
+  pages   = {101816},
+  year    = {2021},
+  doi     = {10.1016/j.media.2020.101816},
+  eprint  = {2111.06399},
+  archivePrefix = {arXiv}
+}
+
+@inproceedings{xue2019synthetic,
+  author    = {Xue, Yuan and Zhou, Qianying and Ye, Jiarong and Long, L. Rodney and Antani, Sameer and Cornwell, Carl and Xue, Zhiyun and Huang, Xiaolei},
+  title     = {Synthetic Augmentation and Feature-Based Filtering for Improved Cervical Histopathology Image Classification},
+  booktitle = {Medical Image Computing and Computer Assisted Intervention -- MICCAI 2019},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {11764},
+  pages     = {387--396},
+  publisher = {Springer},
+  year      = {2019},
+  doi       = {10.1007/978-3-030-32239-7_43},
+  eprint    = {1912.03837},
+  archivePrefix = {arXiv}
+}
+
+@inproceedings{ye2020rlselection,
+  author    = {Ye, Jiarong and Xue, Yuan and Long, L. Rodney and Antani, Sameer and Xue, Zhiyun and Cheng, Keith C. and Huang, Xiaolei},
+  title     = {Synthetic Sample Selection via Reinforcement Learning},
+  booktitle = {Medical Image Computing and Computer Assisted Intervention -- MICCAI 2020},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {12261},
+  pages     = {53--63},
+  publisher = {Springer},
+  year      = {2020},
+  doi       = {10.1007/978-3-030-59710-8_6},
+  eprint    = {2008.11331},
+  archivePrefix = {arXiv}
+}
+
+@article{smsggan2023,
+  author  = {Jiang, Liwen and Huang, Shuting and Luo, Chaofan and Zhang, Jiangyu and Chen, Wenjing and Liu, Zhenyu},
+  title   = {An improved multi-scale gradient generative adversarial network for enhancing classification of colorectal cancer histological images},
+  journal = {Frontiers in Oncology},
+  volume  = {13},
+  pages   = {1240645},
+  year    = {2023},
+  doi     = {10.3389/fonc.2023.1240645}
+}
+
+@misc{moturu2026libags,
+  author        = {Moturu, Abhishek and Goldenberg, Anna and Taati, Babak},
+  title         = {{LiBaGS}: Lightweight Boundary Gap Synthesis for Targeted Synthetic Data Selection},
+  year          = {2026},
+  eprint        = {2605.11231},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.LG}
+}
+
+@inproceedings{bissoto2021gan,
+  author    = {Bissoto, Alceu and Valle, Eduardo and Avila, Sandra},
+  title     = {{GAN}-based data augmentation and anonymization for skin-lesion analysis: A critical review},
+  booktitle = {IEEE/CVF Conference on Computer Vision and Pattern Recognition Workshops (CVPRW)},
+  year      = {2021},
+  eprint    = {2104.10603},
+  archivePrefix = {arXiv}
+}
+
+% ---------------------------------------------------------------- 2. Bộ dữ liệu
+@misc{gutman2016isic,
+  author  = {Gutman, David and Codella, Noel C. F. and Celebi, Emre and Helba, Brian and Marchetti, Michael and Mishra, Nabin and Halpern, Allan},
+  title   = {Skin Lesion Analysis toward Melanoma Detection: A Challenge at the International Symposium on Biomedical Imaging ({ISBI}) 2016},
+  year    = {2016},
+  eprint  = {1605.01397},
+  archivePrefix = {arXiv}
+}
+
+@article{shih2019rsna,
+  author  = {Shih, George and Wu, Carol C. and Halabi, Safwan S. and Kohli, Marc D. and Prevedello, Luciano M. and Cook, Tessa S. and others},
+  title   = {Augmenting the National Institutes of Health Chest Radiograph Dataset with Expert Annotations of Possible Pneumonia},
+  journal = {Radiology: Artificial Intelligence},
+  volume  = {1},
+  number  = {1},
+  pages   = {e180041},
+  year    = {2019},
+  doi     = {10.1148/ryai.2019180041}
+}
+
+@inproceedings{veeling2018pcam,
+  author    = {Veeling, Bastiaan S. and Linmans, Jasper and Winkens, Jim and Cohen, Taco and Welling, Max},
+  title     = {Rotation Equivariant {CNN}s for Digital Pathology},
+  booktitle = {Medical Image Computing and Computer Assisted Intervention (MICCAI)},
+  pages     = {210--218},
+  year      = {2018},
+  eprint    = {1806.03962},
+  archivePrefix = {arXiv}
+}
+
+% ---------------------------------------------------------------- 3. Mô hình sinh và độ đo
+@inproceedings{karras2020ada,
+  author    = {Karras, Tero and Aittala, Miika and Hellsten, Janne and Laine, Samuli and Lehtinen, Jaakko and Aila, Timo},
+  title     = {Training Generative Adversarial Networks with Limited Data},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  volume    = {33},
+  year      = {2020}
+}
+
+@inproceedings{binkowski2018kid,
+  author    = {Bi{\'n}kowski, Miko{\l}aj and Sutherland, Danica J. and Arbel, Michael and Gretton, Arthur},
+  title     = {Demystifying {MMD} {GAN}s},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2018}
+}
+
+@inproceedings{kynkaanniemi2019prd,
+  author    = {Kynk{\"a}{\"a}nniemi, Tuomas and Karras, Tero and Laine, Samuli and Lehtinen, Jaakko and Aila, Timo},
+  title     = {Improved Precision and Recall Metric for Assessing Generative Models},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  volume    = {32},
+  year      = {2019}
+}
+
+@inproceedings{naeem2020density,
+  author    = {Naeem, Muhammad Ferjad and Oh, Seong Joon and Uh, Youngjung and Choi, Yunjey and Yoo, Jaejun},
+  title     = {Reliable Fidelity and Diversity Metrics for Generative Models},
+  booktitle = {International Conference on Machine Learning (ICML)},
+  year      = {2020}
+}
+
+@inproceedings{frank2020frequency,
+  author    = {Frank, Joel and Eisenhofer, Thorsten and Sch{\"o}nherr, Lea and Fischer, Asja and Kolossa, Dorothea and Holz, Thorsten},
+  title     = {Leveraging Frequency Analysis for Deep Fake Image Recognition},
+  booktitle = {International Conference on Machine Learning (ICML)},
+  year      = {2020}
+}
+
+@inproceedings{heusel2017fid,
+  author    = {Heusel, Martin and Ramsauer, Hubert and Unterthiner, Thomas and Nessler, Bernhard and Hochreiter, Sepp},
+  title     = {{GAN}s Trained by a Two Time-Scale Update Rule Converge to a Local {N}ash Equilibrium},
+  booktitle = {Advances in Neural Information Processing Systems (NIPS)},
+  volume    = {30},
+  year      = {2017}
+}
+
+% ---------------------------------------------------------------- 4. Mất cân bằng lớp, hàm mất mát
+@inproceedings{lin2017focal,
+  author    = {Lin, Tsung-Yi and Goyal, Priya and Girshick, Ross and He, Kaiming and Doll{\'a}r, Piotr},
+  title     = {Focal Loss for Dense Object Detection},
+  booktitle = {IEEE International Conference on Computer Vision (ICCV)},
+  pages     = {2980--2988},
+  year      = {2017}
+}
+
+@inproceedings{menon2021logit,
+  author    = {Menon, Aditya Krishna and Jayasumana, Sadeep and Rawat, Ankit Singh and Jain, Himanshu and Veit, Andreas and Kumar, Sanjiv},
+  title     = {Long-tail learning via logit adjustment},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2021}
+}
+
+@article{buda2018imbalance,
+  author  = {Buda, Mateusz and Maki, Atsuto and Mazurowski, Maciej A.},
+  title   = {A systematic study of the class imbalance problem in convolutional neural networks},
+  journal = {Neural Networks},
+  volume  = {106},
+  pages   = {249--259},
+  year    = {2018}
+}
+
+% ---------------------------------------------------------------- 5. Chọn tập con, đa dạng, độ phủ
+@inproceedings{carbonell1998mmr,
+  author    = {Carbonell, Jaime and Goldstein, Jade},
+  title     = {The Use of {MMR}, Diversity-Based Reranking for Reordering Documents and Producing Summaries},
+  booktitle = {ACM SIGIR Conference on Research and Development in Information Retrieval},
+  pages     = {335--336},
+  year      = {1998}
+}
+
+@inproceedings{sener2018coreset,
+  author    = {Sener, Ozan and Savarese, Silvio},
+  title     = {Active Learning for Convolutional Neural Networks: A Core-Set Approach},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2018}
+}
+
+@inproceedings{pleiss2020aum,
+  author    = {Pleiss, Geoff and Zhang, Tianyi and Elenberg, Ethan and Weinberger, Kilian Q.},
+  title     = {Identifying Mislabeled Data using the Area Under the Margin Ranking},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  volume    = {33},
+  year      = {2020},
+  eprint    = {2001.10528},
+  archivePrefix = {arXiv}
+}
+
+@article{nemhauser1978submodular,
+  author  = {Nemhauser, George L. and Wolsey, Laurence A. and Fisher, Marshall L.},
+  title   = {An analysis of approximations for maximizing submodular set functions---{I}},
+  journal = {Mathematical Programming},
+  volume  = {14},
+  number  = {1},
+  pages   = {265--294},
+  year    = {1978}
+}
+
+@misc{kaushal2022submodlib,
+  author        = {Kaushal, Vishal and Ramakrishnan, Ganesh and Iyer, Rishabh},
+  title         = {Submodlib: A Submodular Optimization Library},
+  year          = {2022},
+  eprint        = {2202.10680},
+  archivePrefix = {arXiv}
+}
+
+% ---------------------------------------------------------------- 6. Đường tắt trong ảnh y tế
+@inproceedings{janizek2020adversarial,
+  author    = {Janizek, Joseph D. and Erion, Gabriel and DeGrave, Alex J. and Lee, Su-In},
+  title     = {An Adversarial Approach for the Robust Classification of Pneumonia from Chest Radiographs},
+  booktitle = {ACM Conference on Health, Inference, and Learning (CHIL)},
+  year      = {2020}
+}
+
+@inproceedings{oakdenrayner2020hidden,
+  author    = {Oakden-Rayner, Luke and Dunnmon, Jared and Carneiro, Gustavo and R{\'e}, Christopher},
+  title     = {Hidden Stratification Causes Clinically Meaningful Failures in Machine Learning for Medical Imaging},
+  booktitle = {ACM Conference on Health, Inference, and Learning (CHIL)},
+  year      = {2020}
+}
+
+% ---------------------------------------------------------------- 7. Backbone, thống kê
+@inproceedings{he2016resnet,
+  author    = {He, Kaiming and Zhang, Xiangyu and Ren, Shaoqing and Sun, Jian},
+  title     = {Deep Residual Learning for Image Recognition},
+  booktitle = {IEEE Conference on Computer Vision and Pattern Recognition (CVPR)},
+  pages     = {770--778},
+  year      = {2016}
+}
+
+@inproceedings{liu2022convnext,
+  author    = {Liu, Zhuang and Mao, Hanzi and Wu, Chao-Yuan and Feichtenhofer, Christoph and Darrell, Trevor and Xie, Saining},
+  title     = {A {ConvNet} for the 2020s},
+  booktitle = {IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)},
+  year      = {2022}
+}
+
+@inproceedings{liu2021swin,
+  author    = {Liu, Ze and Lin, Yutong and Cao, Yue and Hu, Han and Wei, Yixuan and Zhang, Zheng and Lin, Stephen and Guo, Baining},
+  title     = {Swin Transformer: Hierarchical Vision Transformer using Shifted Windows},
+  booktitle = {IEEE/CVF International Conference on Computer Vision (ICCV)},
+  year      = {2021}
+}
+
+@inproceedings{szegedy2016inception,
+  author    = {Szegedy, Christian and Vanhoucke, Vincent and Ioffe, Sergey and Shlens, Jon and Wojna, Zbigniew},
+  title     = {Rethinking the Inception Architecture for Computer Vision},
+  booktitle = {IEEE Conference on Computer Vision and Pattern Recognition (CVPR)},
+  pages     = {2818--2826},
+  year      = {2016}
+}
+
+@book{efron1993bootstrap,
+  author    = {Efron, Bradley and Tibshirani, Robert J.},
+  title     = {An Introduction to the Bootstrap},
+  publisher = {Chapman \& Hall},
+  year      = {1993}
+}
+
+@article{holm1979,
+  author  = {Holm, Sture},
+  title   = {A simple sequentially rejective multiple test procedure},
+  journal = {Scandinavian Journal of Statistics},
+  volume  = {6},
+  number  = {2},
+  pages   = {65--70},
+  year    = {1979}
+}
