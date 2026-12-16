@@ -4,19 +4,21 @@ Hướng dẫn cho Claude Code khi làm việc trong repo này.
 
 ## Tổng quan
 
-Mã nguồn chính thức cho bài báo: StyleGAN2-ADA có điều kiện + chọn ảnh sinh DASS cho phân loại ảnh y tế mất cân bằng (nhị phân). Các benchmark: ISIC 2016 (RGB), RSNA Pneumonia (X-quang ngực, DICOM, 1 kênh, GAN `gan_tag: rsna_v6`) và PCam (mô bệnh học H&E, 128 px, file HDF5 đã tiền xử lý, âm : dương = 6), chạy chung một package `dass`, **cùng công thức DASS** và **cùng thiết kế thí nghiệm (2.0.0)**; chỉ khác nhau ở `configs/datasets/*.yaml`. Brain Tumor đã bị **loại khỏi dự án và bài báo** (người dùng quyết định, 1.10.0: AUC chạm trần khoảng 0,99, không phân biệt được phương pháp); kết quả cũ của Brain vẫn nằm trên Drive, không xoá.
+Mã nguồn chính thức cho bài báo: StyleGAN2-ADA có điều kiện + chọn ảnh sinh DASS cho phân loại ảnh y tế mất cân bằng (nhị phân). Các benchmark: ISIC 2016 (RGB), RSNA Pneumonia (X-quang ngực, DICOM, 1 kênh, GAN `gan_tag: rsna_v6`) và PCam (mô bệnh học H&E, 128 px, file HDF5 đã tiền xử lý, âm : dương = 6), chạy chung một package `dass`, **cùng công thức DASS-RC** và **cùng thiết kế thí nghiệm** (METHOD_RC.md; pipeline cũ DASS 2.0.0 vẫn được code hỗ trợ); chỉ khác nhau ở `configs/datasets/*.yaml`. Brain Tumor đã bị **loại khỏi dự án và bài báo** (người dùng quyết định, 1.10.0: AUC chạm trần khoảng 0,99, không phân biệt được phương pháp); kết quả cũ của Brain vẫn nằm trên Drive, không xoá.
 
 Tài liệu:
 - [README.md](README.md): tiếng Anh, viết cho reviewer / cộng đồng.
-- [docs/GUIDE.md](docs/GUIDE.md): tổng quan cho người mới, gồm bài toán, phương pháp, từng bước và cách chạy. Cập nhật file này khi công thức, tham số hoặc quy trình thay đổi.
-- [docs/METHOD.md](docs/METHOD.md): phương pháp của bài báo viết lại từ code (công thức, tham số, giao thức đánh giá, giới hạn). Cập nhật khi phương pháp thay đổi.
+- [docs/GUIDE.md](docs/GUIDE.md): tổng quan DASS-RC cho người mới (bài toán, phương pháp, thiết kế, cách chạy, kết quả).
+  Cập nhật khi phương pháp, tham số hoặc quy trình thay đổi.
+- [docs/METHOD_RC.md](docs/METHOD_RC.md): **nguồn sự thật** của DASS-RC — công thức, tham số, mọi thay đổi và phân
+  tích bổ sung kèm ngày khai báo (khai báo TRƯỚC khi chạy).
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): kiến trúc các tầng.
-- [docs/WORKFLOW.md](docs/WORKFLOW.md): cách làm việc hằng ngày.
-- [docs/RESULTS_FORMAT.md](docs/RESULTS_FORMAT.md): định dạng kết quả.
+- [docs/WORKFLOW.md](docs/WORKFLOW.md): cách làm việc hằng ngày (server, Colab).
 - [docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md), [docs/DATA.md](docs/DATA.md): tiếng Anh, cho reviewer — truy vết
   kết quả DASS-RC (bảng → config → lệnh → file), A0 vs A6, vai trò train / val / test, nguồn dữ liệu. Cập nhật khi
   quy trình DASS-RC, lệnh hay thí nghiệm thay đổi.
-- [docs/DASS_V2_PIPELINE.md](docs/DASS_V2_PIPELINE.md): README cũ của pipeline DASS 2.0.0 (tiếng Anh, giữ để tái lập).
+- [docs/legacy/](docs/legacy/): tài liệu của pipeline cũ DASS 2.0.0 (GUIDE, METHOD, RESULTS_FORMAT, README cũ), giữ
+  để tái lập; không cập nhật theo DASS-RC.
 
 Quy ước ngôn ngữ: chú thích, docstring, log và `docs/` viết bằng **tiếng Việt**, trừ ba file tiếng Anh ở trên; tên
 hàm / biến, README và ví dụ lệnh trong README bằng tiếng Anh. README trình bày DASS-RC (nghiên cứu hiện tại).
@@ -53,9 +55,16 @@ Các stage `gan*`, `sample`, `fingerprint`, `select`, `train` và `evaluate` (ph
 - **Giữ số kênh gốc:** mọi đọc / ghi ảnh đi qua `data/image_io.py`. Ảnh xám lưu PNG "L" và được giữ 1 kênh. Chỉ nhân bản 1 → 3 kênh trên bộ nhớ, ngay trước mạng pretrain (`data/loaders.to_backbone_input`, `models/generator/inception`). Không bước nào được biến đổi ảnh theo từng kênh. GAN 3 kênh dùng cho dữ liệu 1 kênh chỉ được gộp kênh khi 3 kênh giống hệt nhau (`generator.channel_tolerance`).
 - Tuỳ chọn chung `force_grayscale` (hiện không bộ dữ liệu nào dùng): ảnh xám lưu RGB được chuyển về luminance rồi lưu 3 kênh bằng nhau, cho cả ảnh thật và ảnh sinh (tránh nhiễu màu JPEG gắn với một lớp). Mọi phép chuyển xám phải dùng đúng luminance của PIL (`convert("L")`), giống nhau cho ảnh thật và ảnh sinh.
 - **Spectral mitigation (Dong et al.) và power-profile đã bị loại bỏ**; `tests/regression/test_no_spectral_mitigation.py` chặn việc đưa lại.
-- Val / test 100 % ảnh thật. Val chỉ dùng để chọn epoch (`val_auc`). Test dùng ngưỡng cố định 0,5 và chỉ được dự đoán một lần.
+- **Nghiên cứu hiện tại: DASS-RC** (METHOD_RC.md, `selection/rc.py`, `pipeline/stages/rc.py`, `configs/server/*_rc.yaml`):
+  ảnh sinh cho MỌI lớp, K_c = N_c, pool ⌈3·K_c⌉ (k = 3), NC + gate E_d + TMU + RDC; arm B0, B2, BF, BL, A00, A0–A4, A6;
+  ResNet50 (BatchNorm cố định, `--tag bnfz`), ConvNeXt-T, Swin-T × seed 2026–2028; chọn epoch `val_pr_auc`; chỉ số
+  chính AP; ngưỡng max-MCC trên val (0,5 chỉ báo cáo phụ); paired bootstrap ΔAP + Holm trong mỗi model. Các mục
+  "Thiết kế 2.0.0", công thức M1–M6, k = 2, `val_auc`, ngưỡng 0,5 dưới đây là **bất biến của pipeline cũ** (vẫn có
+  test, không phá) chứ không mô tả DASS-RC.
+- Val / test 100 % ảnh thật. Val dùng để chọn epoch, ngưỡng và dò tham số; test chỉ được dự đoán một lần (pipeline
+  cũ: chọn epoch `val_auc`, ngưỡng cố định 0,5).
 - `data/splits/stratified.py` phải giữ **đúng** thuật toán đã khoá trong `tests/regression/test_split_reproduction.py` (ISIC: split của notebook v5, GAN `v5` và `isic_v6`; RSNA: split `rsna_v2`, GAN `rsna` và `rsna_v6` gắn qua `split.expected`). Không đổi thứ tự gọi RNG. `split.expected` được kiểm tra khi dùng lại GAN.
-- **Thiết kế thí nghiệm 2.0.0** (người dùng quyết định, 2026-10-18; thiết kế cũ đã bị XOÁ khỏi code, tái lập kết
+- **(Pipeline cũ) Thiết kế thí nghiệm 2.0.0** (người dùng quyết định, 2026-10-18; thiết kế cũ đã bị XOÁ khỏi code, tái lập kết
   quả cũ bằng commit cũ). Nhóm 1 (bảng `comparison`): B0 Imbalanced, B1 class-weighted loss, B2 ROS (1 : 1), B3
   augmentation trên dữ liệu mất cân bằng, B4 = M1, B5 = M6. Nhóm 2 (bảng `ablation`): M1 Random, M2 M_v, M3 M_d,
   M4 Diversity/Coverage, M5 M_v + M_d, M6 DASS. "Balanced GAN" (M1–M6) = ảnh thật + g ảnh sinh **chỉ ở lớp thiểu số**
@@ -70,12 +79,12 @@ Các stage `gan*`, `sample`, `fingerprint`, `select`, `train` và `evaluate` (ph
   trong `configs/`, chữ trong notebook không nhắc thiết kế tập train cũ, các biến thể cũ hay các lần chạy cũ. Code vẫn
   giữ các nhánh cũ (`selection.design: minority_only`, profile `configs/experiments/design_a.yaml`, các tuỳ chọn mở
   rộng mặc định tắt) để tái lập kết quả cũ trên Drive: không xoá, không phá (có test). CHANGELOG giữ nguyên lịch sử.
-- Công thức chọn ảnh: M1–M6 với `S_DASS = α·M̃_v + β·M̃_d + γ·S̃_div`. Không đổi **mã** các biến thể đã có (mã nằm
+- (Pipeline cũ) Công thức chọn ảnh: M1–M6 với `S_DASS = α·M̃_v + β·M̃_d + γ·S̃_div`. Không đổi **mã** các biến thể đã có (mã nằm
   trong `.npz` trên Drive). `.npz` ghi `design`; trộn hai thiết kế trong một thư mục dự đoán bị chặn.
-- **Classifier** (mọi bộ dữ liệu, không ghi đè trong `configs/datasets/`, có test): chọn epoch theo `val_auc`;
+- **(Pipeline cũ) Classifier** (mọi bộ dữ liệu, không ghi đè trong `configs/datasets/`, có test): chọn epoch theo `val_auc`;
   augmentation chỉ ở B3, class weight chỉ ở B1. E_d luôn train có augmentation + class weight (thành phần của DASS);
   ADA của GAN giữ nguyên. RSNA còn `generator.mirror: false` (X-quang không đối xứng trái / phải; có test).
-- **k (`pool_mult`) = 2 và mọi tham số DASS / E_d giống nhau giữa các bộ dữ liệu.** Không ghi đè trong
+- **(Pipeline cũ) k (`pool_mult`) = 2 và mọi tham số DASS / E_d giống nhau giữa các bộ dữ liệu.** Không ghi đè trong
   `configs/datasets/` (có test). k đã đổi nhiều lần theo quyết định của người dùng (4 → 3 → 2 → 1,5 → 2 ở 2.0.0), có lần
   sau khi đã xem kết quả test — phải nêu trong bài báo và báo cáo mọi cấu hình đã chạy.
 - KID / FID tính trên Inception-v3 của StyleGAN2-ADA; KID là chỉ số chính, FID chỉ để tham khảo.

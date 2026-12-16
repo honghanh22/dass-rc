@@ -1,6 +1,6 @@
 # Earlier pipeline: DASS 2.0.0 (minority-only synthetic images, M1–M6)
 
-> This page preserves the documentation of the earlier DASS pipeline, which the code still supports (`dass prepare … report`). The current study, DASS-RC, is described in the [README](../README.md) and [REPRODUCIBILITY.md](REPRODUCIBILITY.md).
+> This page preserves the documentation of the earlier DASS pipeline, which the code still supports (`dass prepare … report`). The current study, DASS-RC, is described in the [README](../../README.md) and [REPRODUCIBILITY.md](../REPRODUCIBILITY.md).
 
 
 Official implementation of **DASS**, a selection method for synthetic training images. A class-conditional
@@ -195,7 +195,7 @@ release of RSNA (CSV labels) is also supported, but it lacks the patient mapping
 **Adding a dataset:** copy `configs/datasets/_template.yaml`, set the source, classes (disease class = 1),
 preprocessing and split, give it its own `data.name` and `gan_tag`, and create an experiment file next to
 `configs/experiments/rsna_pneumonia_dass.yaml`. No code change is needed for folder, CSV or DICOM sources. See
-[docs/WORKFLOW.md](WORKFLOW.md) for the checklist and current limitations.
+[docs/WORKFLOW.md](../WORKFLOW.md) for the checklist and current limitations.
 
 ## Usage
 
@@ -330,7 +330,7 @@ src/dass/
 
 `config/`, `data/` (except `loaders.py`), `selection/` and `evaluation/` are pure numpy / scikit-learn / PIL, so they
 can be imported and tested without a GPU. TensorFlow and PyTorch are imported only inside the functions that need them.
-Details: [docs/ARCHITECTURE.md](ARCHITECTURE.md).
+Details: [docs/ARCHITECTURE.md](../ARCHITECTURE.md).
 
 </details>
 

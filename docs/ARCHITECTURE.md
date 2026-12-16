@@ -43,22 +43,24 @@ Mọi thứ khác (GAN, DASS, classifier, metric) dùng chung 100 %, cùng công
 
 Không còn bước nào biến đổi ảnh theo từng kênh (nguồn gốc lỗi "ảnh xám có màu" của spectral mitigation, đã loại bỏ).
 
-## Luồng dữ liệu của một thực nghiệm
+## Luồng dữ liệu của một thực nghiệm (DASS-RC)
 
 ```
-prepare   nguồn ─► raw/ ─► pp{size}_png/ ─► split (+ test tách ra nếu cần) ─► dataset_card.json
-gan       pp train ─► zip ─► StyleGAN2-ADA (KID early stopping) ─► best.pkl
-sample    best.pkl ─► pool_<lớp>_<tag>.zip (Drive): lớp thiểu số và lớp đa số (seed + 1)
-select    E_v, E_d ─► M_v, M_d ─► M1–M6 ─► selections.json (+ selections_majority.json: lớp đa số,
-          margin đảo chiều), embeddings.npz, shortcut_check
-train     selections.json + ảnh thật nhân bản (ROS) ghép tại đây (`variant_inputs`): M1–M6 = thật + ROS + s ảnh sinh
-          mỗi lớp
-          ─► variants/<M>_p<k>/{train,val}
-          ─► <model>__<variant>__s<seed>.npz (dự đoán train thật + val + test)
-evaluate  .npz ─► metrics/classification_*, significance (vs B0 + cặp bổ sung, Holm theo họ chính / khám phá);
-          Inception-v3 ─► generation_quality
-report    metrics/ ─► tables/*.csv | *.json | *.tex
+prepare     nguồn ─► raw/ ─► pp{size}_png/ ─► split ─► dataset_card.json
+gan         pp train ─► StyleGAN2-ADA (chọn snapshot theo KID trên đặc trưng E_d) ─► best.pkl; E_d ─► Ed_*.weights.h5
+rc-prepare  best.pkl ─► pool ⌈3·K_c⌉ cho MỌI lớp ─► NC (Inception-v3) + đặc trưng / logit E_d ─► rc_cache.npz,
+            rc_nc_review/ (xác minh thủ công ─► rc_nc_confirmed.json)
+rc-search   rc_cache.npz ─► train trên VAL (ConvNeXt-T, seed cố định) ─► rc_params.json (η, μ, σ, α đã khoá)
+rc-select   rc_cache.npz + rc_params.json ─► gate + TMU + RDC + lazy greedy ─► rc_selections/final.json
+rc-train    final.json + ảnh thật ─► variants (sampler lớp × nguồn, fixed_steps)
+            ─► results_<run>[_bnfz]/predictions/<model>__<method>_k3__s<seed>.npz
+bảng        scripts/verify_rc_selection.py (tái lập lựa chọn) + scripts/paper_tables.py (AP, AUC, ngưỡng max-MCC,
+            bootstrap + Holm) ─► results/<ngày>_<commit>/
 ```
+
+`rc-train` tự gọi `rc-select` (dùng lại `final.json` nếu dấu vân tay đầu vào trùng). Luồng của pipeline cũ
+(`sample` / `select` / `train` / `evaluate` / `report`, DASS 2.0.0) vẫn có trong code; mô tả ở
+[legacy/GUIDE.md](legacy/GUIDE.md).
 
 ## Mở rộng
 
@@ -68,8 +70,8 @@ report    metrics/ ─► tables/*.csv | *.json | *.tex
 | Nguồn dữ liệu kiểu mới | lớp con `DatasetSource` trong `data/sources/` + nhánh trong `build_source` |
 | Cách chia mới (k-fold, …) | hàm trong `data/splits/` + nhánh trong `build_split` + loại trong `SPLIT_TYPES` |
 | Backbone mới | builder trong `models/classifiers/__init__.py` (`MODEL_BUILDERS`) |
-| Biến thể chọn ảnh mới | `selection/strategies.py` (`METHODS`, `select_all_methods`) + test |
-| Baseline không dùng pool (ví dụ chỉ ROS) | hằng tên trong `selection/strategies.py` + ghép tập train trong `pipeline/stages/train.py` (`extra_real` của `prepare_variants`) + tuỳ chọn trong `selection.*` |
-| Phép kiểm định bổ sung | thêm cặp `[phương pháp, đối chứng]` vào `evaluation.comparisons` (không cần train lại) |
+| Cách chọn ảnh mới (DASS-RC) | hàm trong `selection/rc.py` + tên trong `RC_SELECTION_METHODS` + test; khai báo trong METHOD_RC.md trước khi chạy |
+| Baseline theo hàm mất mát | `engine/losses.py` + `RC_LOSS_METHODS` trong `pipeline/stages/rc.py` |
+| Phép so sánh bổ sung | thêm cặp vào `scripts/paper_tables.py` (không cần train lại); khai báo trước trong METHOD_RC.md |
 | Tham số mới | dataclass trong `config/schema.py` **và** `configs/_base_/*.yaml` (test đối chiếu hai nơi) |
-| Stage mới | `pipeline/stages/<tên>.py` + lệnh trong `cli.py` + cell trong `scripts/build_colab_notebook.py` |
+| Stage mới | `pipeline/stages/<tên>.py` + lệnh trong `cli.py` |

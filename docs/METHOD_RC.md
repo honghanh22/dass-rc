@@ -377,7 +377,7 @@ rò rỉ ảnh thật mà classifier không thấy.
 
 Lý do: B0 / B2 chỉ là baseline lấy mẫu; thiếu baseline xử lý mất cân bằng bằng loss mà tài liệu hay dùng. Thêm hai arm,
 **chỉ ảnh thật** như B0 (xáo trộn thường, không sampler, không augmentation, không class weight), cùng mọi thiết lập
-còn lại (`fixed_steps`, head 5 epoch + fine-tune ≤ 30, val_pr_auc, patience 8, ngưỡng test 0,5):
+còn lại (`fixed_steps`, head 5 epoch + fine-tune ≤ 30, val_pr_auc, patience 8, ngưỡng max-MCC trên val như §4; sửa chữ 16/12/2026, trước ghi nhầm "ngưỡng test 0,5"):
 
 - **BF_focal**: focal loss (Lin et al., 2017), γ = 2, không trọng số α (α tương đương class weight).
 - **BL_logit_adj**: logit-adjusted loss (Menon et al., 2021), τ = 1, π = tỉ lệ dương của tập train; dự đoán dùng logit
@@ -389,6 +389,13 @@ còn lại (`fixed_steps`, head 5 epoch + fine-tune ≤ 30, val_pr_auc, patience
 Tham số lấy theo bài gốc, **không dò trên val**. `.npz` ghi `loss`. Code: `engine/losses.py`.
 Chạy: cả 3 bộ dữ liệu × 3 model (ResNet50 bnfz) × 3 seed. So sánh (thêm vào cùng họ Holm trong mỗi model, và vào
 meta-analysis §5.4i): A6 vs BF_focal, A6 vs BL_logit_adj; mô tả thêm BF / BL vs B0 / B2. Báo cáo dù kết quả ra sao.
+
+**Đổi phần cứng (khai báo 16/12/2026, TRƯỚC khi chạy):** GPU server bị người dùng khác chiếm liên tục (> 19 giờ), nên
+5 job PCam còn lại (ConvNeXt-T, Swin-T seed 2027; ResNet50 bnfz, ConvNeXt-T, Swin-T seed 2028) chạy trên **Google
+Colab GPU** với cùng commit `c5fd30f`, cùng config (`configs/server/pcam_rc.yaml` + file chỉ ghi đè đường dẫn), cùng
+seed, cùng dữ liệu (`pcam_imb6.h5`, split, `rc_cache.npz`, tham số đã khoá được chép nguyên từ server). Phiên bản
+TensorFlow / Keras và loại GPU khác server (ghi trong log từng job) -> kết quả không trùng từng bit; 4 job PCam đã chạy
+trên server giữ nguyên. Bảng kết quả ghi rõ job nào chạy trên Colab; không chạy lại job nào đã có.
 
 ### 5.4m Điểm vận hành theo recall (khai báo 14/12/2026, SAU khi xem kết quả test, TRƯỚC khi tính đầy đủ)
 
@@ -476,6 +483,31 @@ không khác (§5.4i) -> ảnh sinh sau lọc gần như hoán đổi được. 
   dương gần ảnh thật âm hơn ảnh thật dương ở 42 % so với 11 % của ảnh thật).
 - Ghi chú: ở ISIC / RSNA chính ảnh thật thiểu số đã "rò" 0,62–0,66 (lớp đa số đông gấp 4–7 lần nên láng giềng gần
   hơn), nên chỉ số láng giềng gần nhất kém nhạy ở hai bộ này.
+
+### 5.4r Tư thế chụp AP / PA ở RSNA (khai báo 16/12/2026, SAU khi thấy RSNA ResNet50 bnfz: mọi arm có GAN kém B0 / BF / BL về AP nhưng AUC ngang, TRƯỚC khi tính)
+
+- Căn cứ: phân tích nhóm con theo `ViewPosition` đã đăng ký trước cho RSNA (`evaluation.subgroup_columns`); ở đây áp
+  cho lần chạy DASS-RC (`rsna_rc1`, ResNet50 bnfz, ConvNeXt-T, Swin-T). Chỉ ĐO trên file dự đoán và `rc_cache.npz` đã
+  có, không train. CPU.
+- Giả thuyết H_view: ảnh sinh lớp dương khuếch đại đường tắt "AP -> viêm phổi", nên ảnh âm chụp AP bị đẩy lên đầu
+  bảng xếp hạng -> AP giảm dù AUC ít đổi.
+- Thuộc tính: `ViewPosition` đọc từ header DICOM (zip gốc), khoá = StudyInstanceUID = tên PNG.
+- Đo (mỗi bộ dữ liệu RSNA × model × arm, trung bình 3 seed): (a) AUC và AP trong nhóm AP và trong nhóm PA; (b) mốc chỉ
+  dùng tư thế (AUC của "AP = dương" trên test); (c) trong top-K ảnh điểm cao nhất (K = số ảnh dương của test), tỉ lệ
+  ảnh âm và tỉ lệ ảnh âm chụp AP; (d) probe logistic (chuẩn hoá + L2, CV 5 fold trên ảnh thật train) dự đoán AP từ
+  đặc trưng E_d, áp lên ảnh sinh dương / âm mà A0 và A6 chọn: tỉ lệ "trông giống AP" so với ảnh thật cùng lớp.
+- Tiêu chí ủng hộ H_view (đặt trước): ở ResNet50, trung bình các arm có GAN so với trung bình B0 / BF / BL có (c) tỉ lệ
+  ảnh âm-AP trong top-K cao hơn ≥ 0,03 VÀ AUC trong nhóm (a) giảm ít hơn AP toàn bộ; và (d) tỉ lệ "giống AP" của ảnh
+  sinh dương > ảnh thật dương. Không thoả -> không ủng hộ. ConvNeXt-T / Swin-T làm đối chiếu.
+- Mô tả, không vào Holm; không đổi kết quả chính. Script: `scripts/rc_view_subgroup.py`.
+- **Kết quả (16/12/2026, `rc_audit/rsna_view_subgroup_per_seed.csv`, `rsna_view_probe.csv`): KHÔNG ủng hộ H_view.**
+  Tỉ lệ dương test AP 0,268 / PA 0,075; mốc chỉ dùng tư thế AUC 0,666. ResNet50, arm GAN − B0/BF/BL: top-K ảnh âm-AP
+  **−0,064** (ngược hướng), tỉ lệ AP trong top-K −0,096; AP giảm đều ở cả hai nhóm (AP −0,024, PA −0,020) trong khi AUC
+  trong nhóm gần như không đổi (−0,001). Cùng chiều ở ConvNeXt-T (−0,042) và Swin-T (−0,019). (d) probe E_d (CV AUC
+  0,998): ảnh sinh dương "giống AP" 0,69 (A0) / 0,72 (A6) so với 0,585 ảnh thật dương; ảnh sinh âm 0,16 / 0,13 so với
+  0,233 -> GAN KHUẾCH ĐẠI liên hệ tư thế–lớp (A6 hơn A0), nhưng classifier lại xếp ít ảnh AP lên đầu hơn, nên đây không
+  phải cơ chế làm giảm AP. Mức giảm AP của ResNet50 nằm trong từng nhóm tư thế, chưa giải thích được; còn lại giả
+  thuyết BatchNorm cố định (§5.4c) — cần thí nghiệm BN cập nhật nếu muốn tách.
 
 ### 5.5 Còn để ngỏ
 

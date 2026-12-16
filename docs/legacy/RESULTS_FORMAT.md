@@ -1,3 +1,5 @@
+> **Tài liệu cũ (DASS 2.0.0).** Mô tả pipeline trước DASS-RC (ảnh sinh chỉ lớp thiểu số, M1–M6, k = 2, chọn checkpoint theo ROC-AUC, ngưỡng 0,5). Giữ để tái lập kết quả cũ; code vẫn hỗ trợ. Nghiên cứu hiện tại: [../GUIDE.md](../GUIDE.md), [../METHOD_RC.md](../METHOD_RC.md).
+
 # Định dạng kết quả
 
 Mọi file nằm trên Drive dưới `<drive_root>/results_<run_tag>/`.

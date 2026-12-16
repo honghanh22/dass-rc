@@ -12,7 +12,7 @@ focal loss and logit adjustment.
 
 > **Status.** Experiments are in progress; the paper is not yet published. Numbers are reported only where a result
 > file exists (see [Results](#results)). The repository also contains the earlier DASS 2.0.0 pipeline
-> ([docs/DASS_V2_PIPELINE.md](docs/DASS_V2_PIPELINE.md)).
+> ([docs/legacy/](docs/legacy/)).
 
 **Contents:** [Method](#method) · [Repository layout](#repository-layout) · [Installation](#installation) ·
 [Quick start](#quick-start) · [Data](#data) · [Reproducing the experiments](#reproducing-the-experiments) ·
@@ -82,7 +82,7 @@ backbone, one seed) and locked before any test prediction.
 │   ├── preprocess_pcam.py     PCam → imbalanced HDF5
 │   └── …                      diagnostics (overlap, margin agreement, shortcut probe, GAN checks)
 ├── tests/                     unit + regression tests (no GPU needed)
-├── docs/                      REPRODUCIBILITY.md, DATA.md (English); METHOD_RC.md and design notes (Vietnamese)
+├── docs/                      REPRODUCIBILITY.md, DATA.md (English); GUIDE.md, METHOD_RC.md (Vietnamese); legacy/ = DASS 2.0.0 docs
 └── notebooks/                 Colab driver for the earlier pipeline; archived original notebook
 ```
 

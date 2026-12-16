@@ -1,3 +1,5 @@
+> **Tài liệu cũ (DASS 2.0.0).** Mô tả pipeline trước DASS-RC (ảnh sinh chỉ lớp thiểu số, M1–M6, k = 2, chọn checkpoint theo ROC-AUC, ngưỡng 0,5). Giữ để tái lập kết quả cũ; code vẫn hỗ trợ. Nghiên cứu hiện tại: [../GUIDE.md](../GUIDE.md), [../METHOD_RC.md](../METHOD_RC.md).
+
 # Phương pháp
 
 Tài liệu này mô tả **đầy đủ phương pháp của bài báo**, viết lại từ code (`dass` 2.0.0) theo thứ tự của một mục
@@ -6,12 +8,12 @@ giá và kiểm định, phân tích chẩn đoán. Mọi con số và công th�
 (`configs/_base_/*.yaml`, `configs/datasets/*.yaml`); mỗi mục có đường dẫn tới file thực hiện. Khi code và tài liệu
 khác nhau, **code là nguồn sự thật**.
 
-Tài liệu liên quan: [GUIDE.md](GUIDE.md) (hướng dẫn cho người mới, cách chạy), [ARCHITECTURE.md](ARCHITECTURE.md)
+Tài liệu liên quan: [GUIDE.md](GUIDE.md) (hướng dẫn cho người mới, cách chạy), [ARCHITECTURE.md](../ARCHITECTURE.md)
 (kiến trúc phần mềm), [RESULTS_FORMAT.md](RESULTS_FORMAT.md) (định dạng kết quả).
 
 ---
 
-> **DASS-RC (2.3.0):** phương pháp chọn ảnh mới theo thuyết minh 13/11/2026 được mô tả ở [METHOD_RC.md](METHOD_RC.md). Tài liệu dưới đây mô tả DASS (M1–M6) mà các kết quả trước dùng.
+> **DASS-RC (2.3.0):** phương pháp chọn ảnh mới theo thuyết minh 13/11/2026 được mô tả ở [METHOD_RC.md](../METHOD_RC.md). Tài liệu dưới đây mô tả DASS (M1–M6) mà các kết quả trước dùng.
 
 ## 0. Tóm tắt
 
@@ -72,9 +74,9 @@ xử lý mất cân bằng thông thường không; (ii) chọn ảnh sinh bằn
 | Tập test | test chính thức | tách từ dữ liệu | tách từ dữ liệu |
 | Ghi chú | – | tư thế `ViewPosition` (AP / PA) | file HDF5 đã tiền xử lý (mục 2.2) |
 
-### 2.2 Tiền xử lý ([data/transforms.py](../src/dass/data/transforms.py), [data/sources/](../src/dass/data/sources/))
+### 2.2 Tiền xử lý ([data/transforms.py](../../src/dass/data/transforms.py), [data/sources/](../../src/dass/data/sources/))
 
-**PCam** được tiền xử lý MỘT lần bằng [scripts/preprocess_pcam.py](../scripts/preprocess_pcam.py) thành
+**PCam** được tiền xử lý MỘT lần bằng [scripts/preprocess_pcam.py](../../scripts/preprocess_pcam.py) thành
 `pcam_imb12.h5` (+ `pcam_imb12_split.csv`); pipeline chỉ đọc file này (nguồn `hdf5`). Các bước: gộp train / valid /
 test gốc; bỏ ảnh trùng hệt (PCam lấy mẫu lặp lớp dương để đạt 50 / 50); bỏ ảnh có > 50 % pixel nền trắng (30 % ảnh âm,
 5 % ảnh dương — đường tắt "trắng = không u"); chia 399 WSI 70 / 15 / 15 (không WSI nào ở hai phần); lấy mẫu phân tầng
@@ -90,7 +92,7 @@ theo WSI để âm : dương = 12 ở cả ba phần (seed 2026), rồi tập co
 4. Ảnh xám **chỉ được nhân bản 1 → 3 kênh trong bộ nhớ**, ngay trước các mạng pretrain ImageNet (E_v, E_d, classifier,
    Inception). Không bước nào biến đổi ảnh theo từng kênh.
 
-### 2.3 Chia dữ liệu ([data/splits/](../src/dass/data/splits/))
+### 2.3 Chia dữ liệu ([data/splits/](../../src/dass/data/splits/))
 
 Chia ngẫu nhiên **phân tầng theo lớp**, seed 2026:
 
@@ -121,7 +123,7 @@ tiềm năng (mục 7.4).
 
 ## 3. Mô hình sinh ảnh có điều kiện
 
-### 3.1 Huấn luyện ([models/generator/trainer.py](../src/dass/models/generator/trainer.py), [pipeline/stages/gan.py](../src/dass/pipeline/stages/gan.py))
+### 3.1 Huấn luyện ([models/generator/trainer.py](../../src/dass/models/generator/trainer.py), [pipeline/stages/gan.py](../../src/dass/pipeline/stages/gan.py))
 
 **StyleGAN2-ADA** bản chính thức của NVlabs (PyTorch), **có điều kiện theo nhãn lớp** (`--cond=1`). GAN được train trên
 **toàn bộ ảnh thật của tập train, cả hai lớp, kèm nhãn**, ở 256 × 256 (PCam: 128 × 128), đúng số kênh gốc (RSNA: GAN
@@ -180,7 +182,7 @@ gần như không có đám mờ; Inception-v3 (ImageNet) không đo đặc trư
 
 GAN cũ (ISIC `v5`, RSNA `rsna`, chọn bằng KID-Inception lớp thiểu số) còn trên Drive để tái lập kết quả cũ.
 
-### 3.3 Sinh pool ứng viên ([pipeline/pool.py](../src/dass/pipeline/pool.py))
+### 3.3 Sinh pool ứng viên ([pipeline/pool.py](../../src/dass/pipeline/pool.py))
 
 Ảnh sinh lớp 1 được tạo từ $z \sim \mathcal{N}(0, I)$ với nhãn one-hot, **không truncation** ($\psi$ = 1), nhiễu cố định,
 seed 777: pool $\lceil k\,g\rceil$ ảnh với $k$ = 2 (ISIC 940, RSNA 12.926, PCam 30.020).
@@ -189,7 +191,7 @@ seed 777: pool $\lceil k\,g\rceil$ ảnh với $k$ = 2 (ISIC 940, RSNA 12.926, P
 
 ---
 
-## 4. Hai không gian đặc trưng ([models/encoders/__init__.py](../src/dass/models/encoders/__init__.py))
+## 4. Hai không gian đặc trưng ([models/encoders/__init__.py](../../src/dass/models/encoders/__init__.py))
 
 Mọi vector nhúng được **chuẩn hoá L2**, nên độ giống giữa hai ảnh là cosine:
 $\mathrm{sim}_e(a, b) = z_e(a)^\top z_e(b)$.
@@ -228,7 +230,7 @@ train ngay trong lần chạy, cùng công thức.
 
 ## 5. DASS: chọn ảnh sinh
 
-Code: [selection/scoring.py](../src/dass/selection/scoring.py), [selection/strategies.py](../src/dass/selection/strategies.py), [pipeline/stages/select.py](../src/dass/pipeline/stages/select.py).
+Code: [selection/scoring.py](../../src/dass/selection/scoring.py), [selection/strategies.py](../../src/dass/selection/strategies.py), [pipeline/stages/select.py](../../src/dass/pipeline/stages/select.py).
 
 ### 5.1 Độ giống với ảnh thật của một lớp
 
@@ -342,7 +344,7 @@ M6), và giá trị của việc chọn so với ngẫu nhiên (M6 so với M1).
 
 ## 6. Thiết kế tập huấn luyện và huấn luyện classifier
 
-### 6.1 Các phương pháp và tập huấn luyện ([pipeline/stages/train.py](../src/dass/pipeline/stages/train.py), [data/variants.py](../src/dass/data/variants.py))
+### 6.1 Các phương pháp và tập huấn luyện ([pipeline/stages/train.py](../../src/dass/pipeline/stages/train.py), [data/variants.py](../../src/dass/data/variants.py))
 
 | Mã | Phương pháp | Lớp 1 | Lớp 0 | Khi train |
 |---|---|---|---|---|
@@ -366,7 +368,7 @@ M6), và giá trị của việc chọn so với ngẫu nhiên (M6 so với M1).
 gian E_v ảnh sinh tách khỏi ảnh thật với AUC ≈ 0,99. Shortcut probe (mục 8.3) là bắt buộc và được báo cáo cho mọi
 phương pháp. Các biến thể M1–M6 dùng cùng ảnh thật và cùng pool, nên khác biệt giữa chúng chỉ đến từ ảnh sinh được chọn.
 
-### 6.2 Classifier ([models/classifiers/__init__.py](../src/dass/models/classifiers/__init__.py), [engine/trainer.py](../src/dass/engine/trainer.py))
+### 6.2 Classifier ([models/classifiers/__init__.py](../../src/dass/models/classifiers/__init__.py), [engine/trainer.py](../../src/dass/engine/trainer.py))
 
 **Backbone** (pretrain ImageNet): **ResNet50, ConvNeXt-Tiny** (`keras.applications`) và **Swin-T** (backbone KerasHub,
 preset `swin_tiny_patch4_window7_224`, kèm bộ chuyển ảnh resize + chuẩn hoá của preset). DenseNet121 không dùng làm
@@ -391,7 +393,7 @@ suy luận (kể cả khi fine-tune). Hàm mất mát: binary cross-entropy.
 - **Dự đoán:** sau khi nạp checkpoint tốt nhất, dự đoán val, test (một lần) và ảnh **thật** của tập train (để đo khoảng
   cách train–test). Mọi dự đoán lưu trong `.npz` kèm giao thức train và phiên bản code.
 
-Profile augmentation (B3 và E_d; [data/loaders.py](../src/dass/data/loaders.py)), áp dụng trực tuyến trên tập train:
+Profile augmentation (B3 và E_d; [data/loaders.py](../../src/dass/data/loaders.py)), áp dụng trực tuyến trên tập train:
 
 | Profile | Dùng cho | Lật | Xoay | Zoom | Độ sáng / tương phản |
 |---|---|---|---|---|---|
@@ -402,7 +404,7 @@ Profile augmentation (B3 và E_d; [data/loaders.py](../src/dass/data/loaders.py)
 
 ## 7. Đánh giá
 
-### 7.1 Chỉ số ([evaluation/classification.py](../src/dass/evaluation/classification.py))
+### 7.1 Chỉ số ([evaluation/classification.py](../../src/dass/evaluation/classification.py))
 
 Trên tập test (ảnh thật), lớp dương là lớp 1:
 
@@ -427,7 +429,7 @@ B0 và B3 có xác suất lệch về lớp đa số nên sensitivity thấp ở
 
 H1–H3 được **khai báo trước khi train** (`evaluation.primary_comparisons`).
 
-### 7.3 Kiểm định thống kê ([evaluation/aggregate.py](../src/dass/evaluation/aggregate.py), [evaluation/statistics.py](../src/dass/evaluation/statistics.py))
+### 7.3 Kiểm định thống kê ([evaluation/aggregate.py](../../src/dass/evaluation/aggregate.py), [evaluation/statistics.py](../../src/dass/evaluation/statistics.py))
 
 Với mỗi backbone và mỗi cặp (phương pháp $a$, đối chứng $b$), có hai cách đo ΔAUC:
 
@@ -449,7 +451,7 @@ Với mỗi backbone và mỗi cặp (phương pháp $a$, đối chứng $b$), c
 - họ **chính**: H1, H2, H3 (3 phép thử);
 - họ **khám phá**: mọi phương pháp khác so với B0.
 
-### 7.4 Phân tích nhóm con: tư thế chụp của RSNA ([evaluation/subgroups.py](../src/dass/evaluation/subgroups.py))
+### 7.4 Phân tích nhóm con: tư thế chụp của RSNA ([evaluation/subgroups.py](../../src/dass/evaluation/subgroups.py))
 
 Khai báo trước (2026-10-04, trước khi có kết quả test RSNA), báo cáo dù kết quả thế nào. Tư thế AP gắn với bệnh nặng
 (Oakden-Rayner et al., 2020; Janizek et al., 2020), nên classifier có thể dùng tư thế làm đường tắt.
@@ -466,7 +468,7 @@ Khai báo trước (2026-10-04, trước khi có kết quả test RSNA), báo c�
 
 Các chỉ số này giải thích **vì sao** một phương pháp tốt hay kém; chúng không tham gia bất kỳ quyết định nào của pipeline.
 
-### 8.1 Chất lượng ảnh sinh, theo từng lớp ([pipeline/stages/evaluate.py](../src/dass/pipeline/stages/evaluate.py), [evaluation/generative.py](../src/dass/evaluation/generative.py))
+### 8.1 Chất lượng ảnh sinh, theo từng lớp ([pipeline/stages/evaluate.py](../../src/dass/pipeline/stages/evaluate.py), [evaluation/generative.py](../../src/dass/evaluation/generative.py))
 
 Trong không gian Inception-v3 (độc lập với E_v, E_d và các classifier), so với **ảnh thật cùng lớp của tập train**. Tính
 cho: hàng mốc (ảnh thật val so với ảnh thật train), pool (đúng phần dùng để chọn), và từng tập được chọn.
@@ -492,7 +494,7 @@ $$
 
 Coverage và density phụ thuộc số ảnh, nên chỉ so sánh giữa các tập có cùng kích thước (M1–M6).
 
-### 8.2 Chất lượng tập ảnh được chọn, lớp 1 ([evaluation/selection_quality.py](../src/dass/evaluation/selection_quality.py))
+### 8.2 Chất lượng tập ảnh được chọn, lớp 1 ([evaluation/selection_quality.py](../../src/dass/evaluation/selection_quality.py))
 
 Từ vector nhúng của bước chọn ảnh: thống kê $M_d$, $M_v$ (trung bình, trung vị, tỉ lệ $M_d > 0$); đa dạng và khoảng
 cách tới ảnh gần nhất trong cùng tập (E_v); coverage / density so với ảnh thật lớp 1 trong E_d và E_v.
@@ -512,7 +514,7 @@ Lưu ý khi đọc:
 | Jaccard | mức trùng ảnh giữa các tập chọn của các biến thể |
 | Fingerprint tần số (tuỳ chọn) | detector DCT của Frank et al. (ICML 2020) tách ảnh thật và ảnh sinh |
 | Lịch sử train | AUC / loss từng epoch của cả hai giai đoạn, lưu trong `.npz` |
-| **Shortcut probe** (bắt buộc; [scripts/shortcut_probe.py](../scripts/shortcut_probe.py)) | classifier đã train (mọi phương pháp, trung bình qua seed) chấm ảnh **sinh lớp 0** chưa từng thấy (pool riêng, seed 779) so với ảnh **thật lớp 0** của val: tỉ lệ bị gọi là bệnh, chênh lệch xác suất, AUC sinh-vs-thật. B0–B3 (chưa thấy ảnh sinh) là mốc |
+| **Shortcut probe** (bắt buộc; [scripts/shortcut_probe.py](../../scripts/shortcut_probe.py)) | classifier đã train (mọi phương pháp, trung bình qua seed) chấm ảnh **sinh lớp 0** chưa từng thấy (pool riêng, seed 779) so với ảnh **thật lớp 0** của val: tỉ lệ bị gọi là bệnh, chênh lệch xác suất, AUC sinh-vs-thật. B0–B3 (chưa thấy ảnh sinh) là mốc |
 
 ---
 
