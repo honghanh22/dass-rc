@@ -24,7 +24,7 @@ import numpy as np
 import pandas as pd
 
 from ...config import Config
-from ...data.variants import VariantSpec, assert_clean_eval_sets, oversample_indices, prepare_variants
+from ...data.variants import VariantSpec, assert_clean_eval_sets, oversample_indices, prepare_variants, variant_tag
 from ...selection import IMBALANCED, OVERSAMPLE
 from ...selection.rc import (
     RC_AUM_METHODS,
@@ -95,7 +95,7 @@ def prepare(cfg: Config) -> None:
     layout, rc, classes = ctx.layout, cfg.rc, cfg.data.class_names
     sizes = pool_size(ctx, rc.pool_mult)
     pools = {c: resolve_pool(ctx, c, sizes[c], cfg.generator.gen_seed + 7919 * ctx.class_idx(c), True,
-                             label="_rc").final for c in classes}
+                             label="_rc", data_dir=ctx.layout.rc_data_dir).final for c in classes}
     for c in classes:
         log.info("Pool DASS-RC lớp %s: %d ảnh (K_c = %d)", c, len(pools[c]), class_budget(ctx)[c])
 
@@ -277,7 +277,7 @@ def _specs(ctx: Context, selection_file: Path, methods: list[str], suffix: str =
         sizes = pool_size(ctx, cfg.rc.pool_mult)
         pools = {c: {Path(p).name: p for p in resolve_pool(ctx, c, sizes[c],
                                                             cfg.generator.gen_seed + 7919 * ctx.class_idx(c), False,
-                                                            label="_rc").final}
+                                                            label="_rc", data_dir=ctx.layout.rc_data_dir).final}
                  for c in cfg.data.class_names}
         for m in rc_methods:
             specs[f"{m}{suffix}"] = VariantSpec(synth_by_class={c: [pools[c][n] for n in names]
@@ -294,9 +294,89 @@ def _train(cfg: Config, ctx: Context, model: str, seeds: list[int], specs: dict[
         raise ValueError("DASS-RC cần classifier.fixed_steps: true (mọi phương pháp cùng số update)")
     variants = prepare_variants(ctx.layout.variants, ctx.layout.train_pp, ctx.split, ctx.budget.minority, specs,
                                 cfg.rc.pool_mult)
+    params_sha1 = (hashlib.sha1(ctx.layout.rc_params_json.read_bytes()).hexdigest()
+                   if ctx.layout.rc_params_json.exists() else "")
+    meta = {}
+    for name, spec in specs.items():
+        tag = variant_tag(name, cfg.rc.pool_mult)
+        meta[tag] = {"k": cfg.rc.pool_mult, "rc_params_sha1": params_sha1}
+        if spec.synth_by_class:   # tập ảnh sinh đã chọn: tên file theo lớp, sắp xếp -> đổi tập chọn thì đổi hash
+            canon = json.dumps({c: sorted(Path(x).name for x in v) for c, v in spec.synth_by_class.items()},
+                               sort_keys=True)
+            meta[tag]["selection_sha1"] = hashlib.sha1(canon.encode()).hexdigest()
     assert_clean_eval_sets(variants, ctx.layout.test_pp, cfg.data.class_names)
     run_experiments(cfg, ctx.layout, model, variants, seeds, ctx.channels, train_real=ctx.train_paths,
-                    pred_dir=pred_dir, predict_test=predict_test)
+                    pred_dir=pred_dir, predict_test=predict_test, meta=meta)
+
+
+SIGW_SUFFIX = "__sigw"
+
+
+def sigw_choose(ref_ap: float, cand_aps: dict[float, float]) -> float | None:
+    """§5.4x: σ ứng viên có val AP lớn nhất, chỉ khi HƠN HẲN cấu hình đã khoá; hoà -> giữ khoá (None), rồi σ nhỏ hơn."""
+    best_sigma, best_ap = None, ref_ap
+    for sg in sorted(cand_aps):
+        if cand_aps[sg] > best_ap:
+            best_sigma, best_ap = sg, cand_aps[sg]
+    return best_sigma
+
+
+def sigw_search(cfg: Config) -> dict:
+    """§5.4x: thử σ ∈ rc.sigw_grid cho A6 (η, μ, α đã khoá) trên VAL; ghi rc_sigw.json. Không dự đoán test."""
+    from ...data.variants import variant_tag
+    from ...models.classifiers import resolve_model_name
+
+    ctx = Context.create(cfg, "rc-sigw-search")
+    init_tensorflow(cfg)
+    layout, rc = ctx.layout, cfg.rc
+    if layout.rc_sigw_json.exists():
+        log.warning("Đã chọn σ cho A6w: %s -> giữ nguyên", read_json(layout.rc_sigw_json))
+        return read_json(layout.rc_sigw_json)
+    saved = read_json(layout.rc_params_json)
+    if not saved:
+        raise RuntimeError(f"Chưa khoá tham số ({layout.rc_params_json}) -> chạy `dass rc-search` trước")
+    locked = locked_params(cfg, layout)
+    model, seed = resolve_model_name(saved.get("search_model", rc.search_model)), int(saved.get("search_seed",
+                                                                                                rc.search_seed))
+    ref_tag = variant_tag(f"{RC_DASS}__alpha_{params_tag(locked)}", rc.pool_mult)
+    ref_file = layout.rc_search_pred_dir / f"{model}__{ref_tag}__s{seed}.npz"
+    if not ref_file.exists():
+        raise RuntimeError(f"Thiếu dự đoán val của cấu hình đã khoá: {ref_file}")
+    ref_ap = _val_ap(layout.rc_search_pred_dir, model, ref_tag, seed)
+    cand_aps = {}
+    for sg in rc.sigw_grid:
+        cand = RCParams(**{**locked.__dict__, "sigma": float(sg)})
+        suffix = f"__sigw_{params_tag(cand)}"
+        vtag = variant_tag(f"{RC_DASS}{suffix}", rc.pool_mult)
+        if not (layout.rc_search_pred_dir / f"{model}__{vtag}__s{seed}.npz").exists():
+            sel = select(cfg, cand, (RC_DASS,), f"search__sigw__{params_tag(cand)}", ctx=ctx)
+            _train(cfg, ctx, model, [seed], _specs(ctx, sel, [RC_DASS], suffix),
+                   pred_dir=layout.rc_search_pred_dir, predict_test=False)
+        cand_aps[float(sg)] = _val_ap(layout.rc_search_pred_dir, model, vtag, seed)
+        log.info("[sigw] σ = %g -> val AP = %.4f (khoá σ = %g: %.4f)", sg, cand_aps[float(sg)], locked.sigma, ref_ap)
+    chosen = sigw_choose(ref_ap, cand_aps)
+    out = {"locked_sigma": locked.sigma, "locked_val_ap": ref_ap, "candidates": {f"{k:g}": v for k, v in cand_aps.items()},
+           "chosen_sigma": chosen, "train_test": chosen is not None, "search_model": model, "search_seed": seed}
+    write_json_atomic(layout.rc_sigw_json, out)
+    log.info("A6w: %s", "σ khoá vẫn tốt nhất trên val -> không train test" if chosen is None
+             else f"chọn σ = {chosen:g} -> chạy rc-sigw-train")
+    return out
+
+
+def sigw_train(cfg: Config, model: str, seeds: list[int] | None = None) -> None:
+    """§5.4x: train A6w (σ đã chọn trên VAL) và dự đoán test vào predictions_sigw/ (tách khỏi bảng chính)."""
+    ctx = Context.create(cfg, f"rc-sigw-train:{model}")
+    init_tensorflow(cfg)
+    info = read_json(ctx.layout.rc_sigw_json)
+    if not info:
+        raise RuntimeError(f"Chưa chọn σ ({ctx.layout.rc_sigw_json}) -> chạy `dass rc-sigw-search` trước")
+    if info["chosen_sigma"] is None:
+        log.warning("σ khoá vẫn tốt nhất trên val (§5.4x) -> không train A6w cho %s", cfg.data.name)
+        return
+    params = RCParams(**{**locked_params(cfg, ctx.layout).__dict__, "sigma": float(info["chosen_sigma"])})
+    sel = select(cfg, params, (RC_DASS,), "sigw_final", ctx=ctx)
+    _train(cfg, ctx, model, seeds or cfg.classifier.seeds, _specs(ctx, sel, [RC_DASS], SIGW_SUFFIX),
+           pred_dir=ctx.layout.rc_sigw_pred_dir)
 
 
 def train(cfg: Config, model: str, seeds: list[int] | None = None, methods: list[str] | None = None) -> None:
@@ -485,7 +565,7 @@ def _aum_items(cfg: Config, ctx: Context):
             raise RuntimeError(f"Lớp {c}: số ảnh thật khác rc_cache.npz")
         names = [str(n) for n in cache[f"{c}__pool_names"]]
         by_name = {Path(p).name: p for p in resolve_pool(ctx, c, sizes[c], cfg.generator.gen_seed + 7919 * y,
-                                                         False, label="_rc").final}
+                                                         False, label="_rc", data_dir=ctx.layout.rc_data_dir).final}
         r = NCResult(tau=float(cache["tau"]), nn_dist=cache[f"{c}__nc_dist"], nn_index=cache[f"{c}__nc_index"],
                      pixel_duplicate=cache[f"{c}__nc_pixel"], suspect=cache[f"{c}__nc_suspect"],
                      pool_duplicate_of=cache[f"{c}__nc_dup_of"])

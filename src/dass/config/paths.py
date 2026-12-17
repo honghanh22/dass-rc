@@ -57,11 +57,16 @@ class Layout:
         self.dataset_card = self.data_dir / "dataset_card.json"
         self.selections_json = self.data_dir / "selections.json"
         self.embeddings_npz = self.data_dir / "embeddings.npz"
-        # DASS-RC
-        self.rc_cache_npz = self.data_dir / "rc_cache.npz"                 # E_d + NC của pool mọi lớp
-        self.rc_nc_confirmed = self.data_dir / "rc_nc_confirmed.json"      # ảnh nghi vấn ĐÃ xác minh là bản sao
-        self.rc_params_json = self.data_dir / "rc_params.json"             # tham số đã khoá sau rc-search
-        self.rc_selections_dir = self.data_dir / "rc_selections"
+        # DASS-RC: pool, cache, tham số khoá và tập chọn của chính lần chạy, hoặc của lần chạy khác
+        # (rc.artefacts_from: "" = run_tag; "base" = run_tag trước --tag, ví dụ ResNet50 `--tag bnfz` dùng chung với run gốc)
+        self.rc_run = {"": p.run_tag, "base": p.base_run_tag or p.run_tag}.get(cfg.rc.artefacts_from,
+                                                                             cfg.rc.artefacts_from)
+        self.rc_data_dir = drive / f"checkpoints_{self.rc_run}" / "data"
+        self.rc_cache_npz = self.rc_data_dir / "rc_cache.npz"              # E_d + NC của pool mọi lớp
+        self.rc_nc_confirmed = self.rc_data_dir / "rc_nc_confirmed.json"   # ảnh nghi vấn ĐÃ xác minh là bản sao
+        self.rc_params_json = self.rc_data_dir / "rc_params.json"          # tham số đã khoá sau rc-search
+        self.rc_sigw_json = self.rc_data_dir / "rc_sigw.json"              # §5.4x: σ của A6w chọn trên VAL
+        self.rc_selections_dir = self.rc_data_dir / "rc_selections"
         self.rc_difficulty_npz = self.data_dir / "rc_difficulty.npz"       # A7: độ khó ảnh thật train (k-fold B0)
         self.rc_hard_json = self.data_dir / "rc_hard.json"                 # A7: ρ đã khoá
         self.rc_aum_npz = self.data_dir / "rc_aum.npz"                     # §5.4e: AUM + ngưỡng τ_c theo lớp
@@ -71,6 +76,7 @@ class Layout:
         self.rc_bal_cache_npz = self.data_dir / "rc_bal_cache.npz"         # thiết kế 2: pool lớp thiểu số + NC + E_d
         self.rc_nc_dir = self.results_dir / "rc_nc_review"                 # ảnh nghi vấn để xác minh
         self.rc_search_pred_dir = self.results_dir / "rc_search_predictions"   # chỉ val, không dự đoán test
+        self.rc_sigw_pred_dir = self.results_dir / "predictions_sigw"           # §5.4x: A6w, tách khỏi bảng chính
         self.rc_difficulty_dir = self.results_dir / "rc_difficulty_predictions"  # A7: B0 từng fold (không test)
         self.rc_bal_nc_dir = self.results_dir / "rc_bal_nc_review"         # thiết kế 2: ảnh nghi vấn NC (xem lại)
         self.dicom_metadata_csv = self.data_dir / "dicom_metadata.csv"   # nguồn DICOM: tư thế chụp, giới tính, tuổi

@@ -22,6 +22,19 @@ thông tin (METHOD_RC §0).
 | RQ3: margin mục tiêu hay margin lớn nhất? | A6 vs A4 | Holm |
 | Có hơn chọn ngẫu nhiên / baseline không? | A6 vs A0, A00, B0, B2, BF, BL | Holm trong mỗi model |
 
+**Trọng tâm bài báo hiện tại: A3 (TMU-PC), chọn hậu kiểm.** Bảng trên là thiết kế khai báo trước, lấy A6 làm luật
+chính; code và các họ Holm vẫn giữ nguyên như vậy. Sau khi xem toàn bộ kết quả test, A3_tmu_poolcov (TMU + độ phủ
+trên kho ảnh sinh đã lọc ℰ_c) có thứ hạng trung bình tốt nhất trong các biến thể có ảnh sinh (3,16; A6 3,66; A0 4,20),
+nên bài báo `paper/build_paper_a3*.py` trình bày A3 làm phương pháp chính và nêu rõ đây là lựa chọn hậu kiểm
+(METHOD_RC §5.4z). Giới hạn:
+- A3 dùng lại tham số η, μ, σ, α đã dò cho A6.
+- A3 vs A6 không có ý nghĩa ở 0/9 ô ΔAP.
+- A3 vs A0 không thuộc họ kiểm định nào. Chỉ có CI mô tả (§5.4ab): A3 > A0 trên PCam ở 3/3 backbone, không có trên
+  ISIC và RSNA.
+- Tại ngưỡng 0,5, A3 hơn B0 và BF nhờ cân bằng lớp, không hơn B2 và BL (§5.4aa).
+- Xếp hạng Recall@0,5 trong bài không tính BL (logit chưa điều chỉnh): A3 đứng 1/3/3 trên 10.
+- Muốn xác nhận A3 cần nghiên cứu mới khai báo trước trên dữ liệu chưa xem test.
+
 ## 2. Dữ liệu
 
 | Bộ | Ảnh | Train (âm : dương) | Tỉ lệ dương ở test | GAN |
@@ -64,7 +77,7 @@ Chi tiết công thức: METHOD_RC §2–§3. Code: [selection/rc.py](../src/das
 | A0_random | ngẫu nhiên sau NC + gate | có |
 | A1_tmu | top-K theo TMU | có |
 | A2_rdc | chỉ RDC | có |
-| A3_tmu_poolcov | TMU + độ phủ với mốc là ảnh sinh | có |
+| A3_tmu_poolcov | **TMU-PC**: TMU + độ phủ với mốc là kho ảnh sinh ℰ_c (trọng tâm bài, chọn hậu kiểm) | có |
 | A4_maxmargin_rdc | margin lớn nhất + RDC | có |
 | **A6_dass_rc** | **TMU + RDC (DASS-RC)** | có |
 
@@ -111,7 +124,7 @@ với người khác). Cách chạy hằng ngày: [WORKFLOW.md](WORKFLOW.md).
 - File dự đoán: `results_<run>[_bnfz]/predictions/<model>__<method>_k3__s<seed>.npz` (xác suất val / test, nhãn, tên
   ảnh test, epoch tốt nhất, phiên bản code).
 
-Kết luận hiện tại (chi tiết và số liệu: METHOD_RC §5): A6 không vượt A0 hay các baseline một cách nhất quán. Các phân
+Kết luận hiện tại (chi tiết và số liệu: METHOD_RC §5): A6 không vượt A0 hay các baseline một cách nhất quán. A3 có thứ hạng trung bình tốt nhất và AP cao nhất trên ISIC (0,628), nhưng lợi thế này là hậu kiểm và không có ý nghĩa so với A6. Các phân
 tích bổ sung, mỗi phân tích khai báo trước khi chạy:
 
 | Mục | Câu hỏi | Kết quả |

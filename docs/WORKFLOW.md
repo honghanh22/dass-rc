@@ -37,7 +37,7 @@ bash ~/run_gpu.sh <tên-job> dass -c configs/server/pcam_rc.yaml rc-train --mode
 
 - `run_gpu.sh` chạy job trong tmux, giới hạn 2 giờ và hỏi trước nếu GPU đang có người dùng. Không chạy song song với
   người khác; job dài thì chuỗi lại (job bị dừng sẽ train tiếp từ checkpoint, job đã xong được bỏ qua).
-- ResNet50 luôn chạy với `--set classifier.bn_freeze=true --tag bnfz`.
+- ResNet50 luôn chạy với `--set classifier.bn_freeze=true --set rc.artefacts_from=base --tag bnfz`.
 - Toàn bộ một bộ dữ liệu theo đúng thứ tự: `bash scripts/reproduce_rc.sh isic|rsna|pcam [stage]`.
 
 ## 4. Chạy job lẻ trên Colab (khi GPU server bận)

@@ -113,3 +113,37 @@ def test_sens_at_spec_counts_fp_exactly():
     p = np.array([0.1] * 8 + [0.6, 0.95] + [0.9, 0.8, 0.7, 0.2])
     assert sens_at_spec(y, p, 0.90) == 0.75   # cách cũ (fpr <= 1 - 0.9) cho 0.0
     assert sens_at_spec(y, p, 0.95) == 0.0
+
+
+def test_cluster_bootstrap_identical_scores_and_cluster_width():
+    from dass.evaluation.statistics import paired_bootstrap_auc, paired_cluster_bootstrap
+    rng = np.random.default_rng(0)
+    y = np.tile([0, 0, 0, 1], 50)
+    p = rng.random(200) * 0.5 + y * 0.3
+    d, lo, hi, pv, sk = paired_cluster_bootstrap(y, p, p, np.arange(200) // 10, 200, 1)
+    assert d == 0 and lo == 0 and hi == 0 and pv == 1.0 and sk == 0
+    # cụm lớn (ảnh trong cụm tương quan) -> CI theo cụm rộng hơn CI theo ảnh
+    cl = np.arange(200) // 40
+    q = p + np.where(cl % 2 == 0, 0.2, -0.2) * y
+    _, lo_i, hi_i, _ = paired_bootstrap_auc(y, q, p, 300, 1, "pr_auc")
+    _, lo_c, hi_c, _, _ = paired_cluster_bootstrap(y, q, p, cl, 300, 1)
+    assert hi_c - lo_c > hi_i - lo_i
+
+
+def test_sigw_choose_requires_strict_improvement_over_locked():
+    """§5.4x: σ mới chỉ được chọn khi val AP HƠN HẲN cấu hình đã khoá; hoà -> σ nhỏ hơn."""
+    from dass.pipeline.stages.rc import sigw_choose
+    assert sigw_choose(0.50, {3.0: 0.49, 4.0: 0.48}) is None
+    assert sigw_choose(0.50, {3.0: 0.50, 4.0: 0.50}) is None
+    assert sigw_choose(0.50, {3.0: 0.52, 4.0: 0.52}) == 3.0
+    assert sigw_choose(0.50, {3.0: 0.51, 4.0: 0.53}) == 4.0
+
+
+def test_sigw_paths_are_separate_from_main_tables(tmp_path):
+    from dass.config import load_config
+    from dass.config.paths import Layout
+    cfg = load_config(["configs/server/rsna_pneumonia_rc.yaml"])
+    assert cfg.rc.sigw_grid == [3.0, 4.0]
+    lay = Layout(cfg)
+    assert lay.rc_sigw_pred_dir != lay.pred_dir and lay.rc_sigw_pred_dir.name == "predictions_sigw"
+    assert lay.rc_sigw_json.parent == lay.rc_params_json.parent

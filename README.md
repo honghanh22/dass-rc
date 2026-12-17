@@ -6,9 +6,18 @@ Pneumonia) and histopathology (PatchCamelyon).
 
 **DASS-RC** filters a class-conditional candidate pool (near-copy check and an `E_d` margin gate) and then selects, per
 class, the images that maximise **Target-Margin Utility (TMU)** + **Real-Data Coverage (RDC)** by lazy greedy search.
-The central comparison is **A6 (DASS-RC) vs. A0 (random selection)**, both drawing from the same eligible pool with the
-same per-class budget, sampler and training recipe. Reference points are the real-only baseline, random oversampling,
+The paper's main rule is **TMU-PC (A3)**: TMU + coverage of the filtered synthetic pool (chosen post hoc, see the note
+below). It is compared with random selection (A0), DASS-RC (A6, the pre-specified rule) and ablations, all drawing from
+the same eligible pool with the same per-class budget, sampler and training recipe. Reference points are the real-only baseline, random oversampling,
 focal loss and logit adjustment.
+
+> **Paper focus: TMU-PC (A3), identified post hoc.** The pre-specified rule of this study is A6 (DASS-RC), and the
+> Holm-corrected test families in `scripts/paper_tables.py` keep A6 on the left-hand side. After all test results were
+> seen, the variant `A3_tmu_poolcov` (TMU + coverage of the filtered synthetic pool, here called **TMU-PC**) had the best
+> mean rank among the synthetic-image variants (3.16 vs. 3.66 for A6 and 4.20 for A0, 6 metrics × 9 cells). The current
+> paper (`paper/build_paper_a3*.py`) presents TMU-PC as its main rule and discloses that this choice is post hoc. A3
+> reuses the hyper-parameters tuned for A6; no A3 vs. A6 AP difference is significant (0/9); A3 vs. A0 was not in any
+> pre-specified family. See [docs/METHOD_RC.md](docs/METHOD_RC.md) §5.4z, §5.4aa, §5.4ab.
 
 > **Status.** Experiments are in progress; the paper is not yet published. Numbers are reported only where a result
 > file exists (see [Results](#results)). The repository also contains the earlier DASS 2.0.0 pipeline
@@ -57,8 +66,9 @@ backbone, one seed) and locked before any test prediction.
 | `BF_focal` / `BL_logit_adj` | focal loss (γ = 2) / logit adjustment (τ = 1, Menon et al. 2021) | real |
 | `A00_random_raw` | random from the raw pool (no NC, no gate) | real + `K_c` synthetic per class |
 | `A0_random` | random from the eligible pool | same |
-| `A1_tmu`, `A2_rdc`, `A3_tmu_poolcov`, `A4_maxmargin_rdc` | ablations of the selection rule | same |
-| `A6_dass_rc` | **DASS-RC** (TMU + RDC) | same |
+| `A1_tmu`, `A2_rdc`, `A4_maxmargin_rdc` | ablations of the selection rule | same |
+| `A3_tmu_poolcov` | **TMU-PC**: TMU + coverage of the eligible synthetic pool (pre-specified as an ablation; focus of the paper, chosen post hoc) | same |
+| `A6_dass_rc` | **DASS-RC** (TMU + RDC), the pre-specified rule | same |
 
 ## Repository layout
 
@@ -135,7 +145,7 @@ bash scripts/reproduce_rc.sh isic            # or rsna | pcam; stages: upstream 
 | prepare | `dass -c configs/server/isic2016_rc.yaml rc-prepare` | generator + `E_d`, GPU | `rc_cache.npz`, `rc_nc_review/` |
 | manual | write `rc_nc_confirmed.json` after reviewing `rc_nc_review/` | a person | NC decisions |
 | search | `… rc-search` | GPU | `rc_params.json`, `metrics/rc_search.csv` |
-| train | `… rc-train --model ConvNeXtTiny --seeds 2026` (ResNet50: add `--set classifier.bn_freeze=true --tag bnfz`) | GPU; one command trains every method for one backbone × seed | `predictions/*.npz` |
+| train | `… rc-train --model ConvNeXtTiny --seeds 2026` (ResNet50: add `--set classifier.bn_freeze=true --set rc.artefacts_from=base --tag bnfz`) | GPU; one command trains every method for one backbone × seed | `predictions/*.npz` |
 | tables | `python scripts/paper_tables.py` | CPU | `summary.csv`, `paired_bootstrap.csv` |
 
 All stages resume after an interruption; finished runs are skipped. Configuration is resolved as

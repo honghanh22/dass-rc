@@ -1,5 +1,25 @@
 # Changelog
 
+## Chưa phát hành — bài báo lấy A3 (TMU-PC) làm trọng tâm (17/12/2026, quyết định hậu kiểm; METHOD_RC §5.4z–§5.4ab)
+- Không đổi code chọn ảnh, tham số, mã phương pháp hay họ Holm; A6 vẫn là luật khai báo trước.
+- `paper/build_paper_a3*.py`: bài TMU-PC (EN / VI); xếp hạng Recall@0,5 không tính BL (†); Hình 2 trục A3; Hình 3 thêm A3.
+- `scripts/rc_a3_t05_bootstrap.py` (A3 vs B0 / B2 / BF / BL tại 0,5) và `scripts/rc_a3_axis_ci.py` (CI mô tả A3 − {A0, A1, A6}).
+- README, GUIDE, REPRODUCIBILITY, paper/README ghi trọng tâm A3 kèm công bố hậu kiểm.
+
+## Chưa phát hành — provenance và kiểm tra đầu vào (audit 17/12/2026, docs/METHOD_RC.md §5.4s); không đổi kết quả
+- `.npz` ghi thêm `bn_freeze`, `run_tag`, `data_name`, `rc_params_sha1`, `selection_sha1` (hash tập ảnh sinh đã chọn)
+  và `k` đúng của DASS-RC (trước luôn ghi `selection.pool_mult` = 2). Mỗi `.npz` có file `.json` cạnh bên (argv,
+  commit, config, thời điểm) — không bị ghi đè như `run_manifest.json`.
+- `PROTOCOL_FIELDS` thêm `bn_freeze`, `loss`, `steps_mult`, `selection_sha1`: `.npz` đã có nhưng khác các trường này ->
+  không dùng lại (`.npz` cũ không ghi trường -> bỏ qua như trước).
+- `rc.artefacts_from` ("" | "base" | run_tag): pool, `rc_cache`, `rc_params`, `rc_nc_confirmed`, `rc_selections` đọc
+  từ run khác; ResNet50 chạy `--set classifier.bn_freeze=true --set rc.artefacts_from=base --tag bnfz` (trước cần chép
+  tay artefact sang `checkpoints_*_bnfz/data`). Mặc định "" giữ hành vi cũ.
+- `scripts/paper_tables.py`: kiểm tra metadata `.npz` khớp tên file, cùng `test_files` cho mọi lần chạy của một bộ dữ
+  liệu, thiếu seed -> lỗi (trừ `--allow-incomplete`), ghi `inputs.csv` (sha1 + provenance từng file); Sens@Spec so bằng
+  số đếm FP; họ Holm theo METHOD_RC.
+- `scripts/rc_sensitivity.py` + `evaluation.statistics.paired_cluster_bootstrap` (METHOD_RC §5.4t).
+
 ## 2.5.0 — DASS-RC thiết kế 2: cân bằng 1 : 1 bằng ảnh sinh lớp thiểu số (khai báo 09/12/2026, trước khi chạy)
 Người dùng chốt sau kết quả thiết kế 1 (thiết kế 1 không dùng ảnh sinh để cân bằng dữ liệu, không vượt baseline).
 Thiết kế 1 và A7 không đổi (bảng kiểm định ISIC tính lại trùng file đã báo cáo).

@@ -74,6 +74,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--bin", action="store_true", help="AUM-bin: ảnh thật đổi nhãn làm mẫu ngưỡng, τ theo lớp")
     sub.add_parser("rc-select", help="DASS-RC: gate + TMU + RDC + greedy với tham số đã khoá -> rc_selections/")
     sub.add_parser("rc-search", help="DASS-RC: dò η -> (μ, σ) -> α trên VAL (rc.search_model, rc.search_seed)")
+    sub.add_parser("rc-sigw-search", help="§5.4x: chọn σ của A6w trên VAL (rc.sigw_grid so với σ đã khoá)")
+    p = sub.add_parser("rc-sigw-train", help="§5.4x: train A6w (σ chọn trên VAL) -> predictions_sigw/")
+    p.add_argument("--model", required=True, help=f"một trong {', '.join(MODEL_NAMES)}")
+    p.add_argument("--seeds", type=int, nargs="+", help="mặc định: classifier.seeds")
     p = sub.add_parser("rc-train", help="DASS-RC: train Imbalanced, ROS và 6 cách chọn (tham số đã khoá)")
     p.add_argument("--model", required=True, help=f"một trong {', '.join(MODEL_NAMES)}")
     p.add_argument("--seeds", type=int, nargs="+", help="mặc định: classifier.seeds")
@@ -235,6 +239,10 @@ def main(argv: list[str] | None = None) -> None:
             print(rc.select(cfg))
         elif cmd == "rc-search":
             rc.search(cfg)
+        elif cmd == "rc-sigw-search":
+            print(rc.sigw_search(cfg))
+        elif cmd == "rc-sigw-train":
+            rc.sigw_train(cfg, args.model, args.seeds)
         elif cmd == "rc-aum-train":
             rc.aum_train(cfg, args.model, args.seeds, binary=args.bin)
         elif cmd == "rc-cal-train":

@@ -15,6 +15,8 @@ import gc
 import logging
 import math
 import shutil
+import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
@@ -251,13 +253,15 @@ def predict_paths(model, preprocess, paths_by_class: dict[str, list[str]], cfg: 
 def run_experiments(cfg: Config, layout: Layout, model_name: str, variants: dict[str, Variant], seeds: list[int],
                     channels: int, archive_mismatched: bool = False,
                     train_real: dict[str, list[str]] | None = None, pred_dir: Path | None = None,
-                    predict_test: bool = True) -> None:
+                    predict_test: bool = True, meta: dict[str, dict] | None = None) -> None:
     """`archive_mismatched`: .npz đã có nhưng train theo giao thức khác cấu hình hiện tại -> chuyển nó (và trọng số
     trên Drive) sang `*_superseded/<giao thức>/` rồi train lại; mặc định báo lỗi.
     `train_real` ({lớp: ảnh THẬT của tập train}, không gồm ảnh nhân bản / ảnh sinh): có -> dự đoán thêm trên tập này
     (y_train / p_train trong .npz) để so AUC train với val / test.
     `pred_dir`: thư mục .npz khác `layout.pred_dir` (ví dụ dò siêu tham số DASS-RC); `predict_test = False`: KHÔNG dự
-    đoán test (dò siêu tham số chỉ dùng val) -> y_test / p_test rỗng."""
+    đoán test (dò siêu tham số chỉ dùng val) -> y_test / p_test rỗng.
+    `meta` ({tag variant: {trường: giá trị}}): provenance ghi thêm vào .npz (ví dụ `k`, `selection_sha1`,
+    `rc_params_sha1`); `selection_sha1` còn được so khi .npz đã có (tập chọn đổi -> không dùng lại)."""
     model_name = resolve_model_name(model_name)
     code = code_version()
     log.info("Giao thức train %s | code %s (dass %s) | augmentation (%s): %s | class weight: %s | seeds %s",
@@ -265,16 +269,19 @@ def run_experiments(cfg: Config, layout: Layout, model_name: str, variants: dict
              [v.method for v in variants.values() if v.augment] or "không",
              [v.method for v in variants.values() if v.class_weight] or "không", list(seeds))
     for tag, variant in variants.items():
+        vmeta = {"k": cfg.selection.pool_mult, **(meta or {}).get(tag, {})}
         for seed in seeds:
             out = (Path(pred_dir) / f"{model_name}__{tag}__s{seed}.npz" if pred_dir
                    else prediction_path(layout, model_name, tag, seed))
             out.parent.mkdir(parents=True, exist_ok=True)
             if out.exists():
-                mismatch = protocol_mismatch(out, {"augment": variant.augment,
-                                                   "class_weight": variant.class_weight,
-                                                   "monitor": cfg.classifier.monitor,
-                                                   "sampler": variant.sampler,
-                                                   "fixed_steps": cfg.classifier.fixed_steps})
+                expected = {"augment": variant.augment, "class_weight": variant.class_weight,
+                            "monitor": cfg.classifier.monitor, "sampler": variant.sampler,
+                            "fixed_steps": cfg.classifier.fixed_steps, "bn_freeze": cfg.classifier.bn_freeze,
+                            "loss": variant.loss, "steps_mult": variant.steps_mult}
+                if "selection_sha1" in vmeta:
+                    expected["selection_sha1"] = vmeta["selection_sha1"]
+                mismatch = protocol_mismatch(out, expected)
                 if not mismatch:
                     log.info("[bỏ qua, đã có] %s", out.name)
                     continue
@@ -299,11 +306,17 @@ def run_experiments(cfg: Config, layout: Layout, model_name: str, variants: dict
                 extra["y_train"], extra["p_train"] = predict_paths(model, preprocess, train_real, cfg, channels)
             save_npz_atomic(out, y_val=y_val, p_val=p_val, y_test=y_test, p_test=p_test, **extra,
                             test_files=np.array(test_files), model=model_name, method=variant.method,
-                            k=cfg.selection.pool_mult, seed=seed, best_epoch=best_epoch, augment=variant.augment,
+                            seed=seed, bn_freeze=cfg.classifier.bn_freeze, run_tag=cfg.paths.run_tag,
+                            data_name=cfg.data.name, **vmeta, best_epoch=best_epoch, augment=variant.augment,
                             class_weight=variant.class_weight, monitor=cfg.classifier.monitor,
                             sampler=variant.sampler, fixed_steps=cfg.classifier.fixed_steps,
                             steps_mult=variant.steps_mult, loss=variant.loss, code_version=code or "",
                             dass_version=__version__, **history_arrays(history))
+            # provenance từng lần chạy (không bị ghi đè khi chạy model / seed khác, khác run_manifest.json)
+            write_json_atomic(out.with_suffix(".json"), {
+                "argv": sys.argv, "code_version": code or "", "dass_version": __version__,
+                "time_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"), "model": model_name,
+                "variant": tag, "seed": seed, "best_epoch": int(best_epoch), **vmeta, "config": cfg.to_dict()})
             if predict_test:
                 log.info("test ROC-AUC = %.4f | đã lưu %s", roc_auc_score(y_test, p_test), out.name)
             else:

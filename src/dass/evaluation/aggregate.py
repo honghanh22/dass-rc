@@ -18,8 +18,9 @@ from .statistics import SCORE_FUNCS, holm_adjust, paired_bootstrap_auc
 GROUP_COLS = ["model", "method", "lam", "k"]
 RunKey = tuple[str, str, str, float, int]   # (model, method, lam, k, seed)
 # thiết lập train ghi trong .npz (None nếu .npz cũ không có)
-PROTOCOL_FIELDS = ("augment", "class_weight", "monitor", "sampler", "fixed_steps")
-_PROTOCOL_TYPES = {"monitor": str, "sampler": str}
+PROTOCOL_FIELDS = ("augment", "class_weight", "monitor", "sampler", "fixed_steps", "bn_freeze", "loss", "steps_mult",
+                   "selection_sha1")
+_PROTOCOL_TYPES = {"monitor": str, "sampler": str, "loss": str, "steps_mult": int, "selection_sha1": str}
 
 
 def read_protocol(d) -> dict[str, bool | str | float | None]:

@@ -1,0 +1,4 @@
+test_file,duplicate_of
+benign/ISIC_0001484.png,train/benign/ISIC_0001184.png
+benign/ISIC_0001685.png,train/benign/ISIC_0001385.png
+malignant/ISIC_0000279.png,train/malignant/ISIC_0000280.png

@@ -11,6 +11,7 @@ Outputs (written to --out):
                          `*_t05` = fixed 0.5, `*_valmcc` = max-MCC threshold chosen on validation only
                          (`thr_valmcc`) and applied unchanged to test.
   summary.csv            mean and SD over seeds.
+  inputs.csv             every input prediction file with sha1, code_version and stored provenance fields.
   paired_bootstrap.csv   paired, class-stratified bootstrap of ΔAP and ΔROC-AUC on seed-ensembled predictions
                          (mean probability over the seeds; only cells with every seed present), 95 % CI,
                          two-sided p (p = 0 means p < 1/n_boot), Holm adjustment within each
@@ -26,6 +27,7 @@ configuration reported (docs/METHOD_RC.md).
 from __future__ import annotations
 
 import argparse
+import hashlib
 from pathlib import Path
 
 import numpy as np
@@ -59,7 +61,14 @@ def load(root: Path, ds: str, model: str, method: str, seed: int) -> dict | None
     if not f.exists():
         return None
     with np.load(f, allow_pickle=True) as d:
-        return {k: d[k] for k in ("y_val", "p_val", "y_test", "p_test")} | {"file": str(f.relative_to(root))}
+        stored = {k: str(d[k]) for k in ("model", "method", "seed") if k in d.files}
+        if stored != {"model": model, "method": method, "seed": str(seed)}:
+            raise RuntimeError(f"{f}: metadata {stored} does not match the file name")
+        out = {k: d[k] for k in ("y_val", "p_val", "y_test", "p_test")}
+        out["test_files"] = np.array([str(x) for x in d["test_files"]])
+        prov = {k: str(d[k]) for k in ("code_version", "bn_freeze", "selection_sha1", "loss", "sampler")
+                if k in d.files}
+    return out | {"file": str(f.relative_to(root)), "sha1": hashlib.sha1(f.read_bytes()).hexdigest(), **prov}
 
 
 def main() -> None:
@@ -71,15 +80,29 @@ def main() -> None:
     ap.add_argument("--methods", nargs="+", default=list(METHODS))
     ap.add_argument("--n-boot", type=int, default=2000)
     ap.add_argument("--boot-seed", type=int, default=2026)
+    ap.add_argument("--allow-incomplete", action="store_true",
+                    help="skip missing prediction files instead of failing (partial snapshot)")
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
 
-    rows, ens = [], {}
+    rows, ens, inputs = [], {}, []
     for ds in args.datasets:
+        ref_files = None
         for model in args.models:
             for method in args.methods:
                 preds = [(s, load(args.root, ds, model, method, s)) for s in SEEDS]
+                missing = [s for s, d in preds if d is None]
+                if missing and not args.allow_incomplete:
+                    raise RuntimeError(f"{ds}/{model}/{method}: missing seeds {missing} (use --allow-incomplete)")
                 preds = [(s, d) for s, d in preds if d is not None]
+                for s, d in preds:   # mọi lần chạy của một bộ dữ liệu phải dự đoán cùng ảnh test, cùng thứ tự
+                    if ref_files is None:
+                        ref_files = d["test_files"]
+                    elif not np.array_equal(ref_files, d["test_files"]):
+                        raise RuntimeError(f"{d['file']}: test files / order differ from other runs of {ds}")
+                    inputs.append({"dataset": ds, "model": model, "method": method, "seed": s,
+                                   **{k: d.get(k, "") for k in ("file", "sha1", "code_version", "bn_freeze",
+                                                                "selection_sha1", "loss", "sampler")}})
                 for s, d in preds:
                     y, p = d["y_test"], d["p_test"]
                     m = metrics_at_two_thresholds(d["y_val"], d["p_val"], y, p)
@@ -92,6 +115,7 @@ def main() -> None:
                     if any(not np.array_equal(y, d["y_test"]) for _, d in preds):
                         raise RuntimeError(f"{ds}/{model}/{method}: test labels differ between seeds")
                     ens[(ds, model, method)] = (y, np.mean([d["p_test"] for _, d in preds], axis=0))
+    pd.DataFrame(inputs).to_csv(args.out / "inputs.csv", index=False)   # sha1 + provenance của từng file đầu vào
     per_seed = pd.DataFrame(rows)
     per_seed.to_csv(args.out / "per_seed_metrics.csv", index=False)
     metrics = ["ap", "roc_auc", "sens_at_spec90", "sens_at_spec95"] + [

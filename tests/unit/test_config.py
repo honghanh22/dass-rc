@@ -227,3 +227,13 @@ def test_colab_config_matches_server_except_paths(ds):
     assert {k for k in colab if k not in ("paths", "data") and colab[k] != server[k]} == set()
     assert {k for k in colab["data"] if colab["data"][k] != server["data"][k]} == {"source"}
     assert server["paths"]["run_tag"] == colab["paths"]["run_tag"] + "_srv"
+
+
+def test_rc_artefacts_shared_with_base_run():
+    exp = CONFIGS / "experiments" / EXPERIMENTS[1]
+    own = Layout(load_config([exp], tag="bnfz"))
+    assert own.rc_data_dir == own.data_dir and own.rc_run.endswith("_bnfz")     # mặc định: artefact của chính run
+    lay = Layout(load_config([exp], ["rc.artefacts_from=base"], tag="bnfz"))
+    assert lay.data_dir.parent.name == "checkpoints_rsna_v5_bnfz"                # dữ liệu riêng của run vẫn theo tag
+    assert lay.rc_data_dir == Path(lay.data_dir).parents[1] / "checkpoints_rsna_v5" / "data"
+    assert lay.rc_cache_npz.parent == lay.rc_params_json.parent == lay.rc_selections_dir.parent == lay.rc_data_dir

@@ -550,7 +550,166 @@ không khác (§5.4i) -> ảnh sinh sau lọc gần như hoán đổi được. 
   greedy tái lập trùng `final.json`, A0 và A6 cùng ℰ_c / ngân sách / sampler, batch 4/4/4/4, ngưỡng max-MCC chọn trên
   val, 297 lượt chạy tính lại khớp.
 
+- Sửa kỹ thuật tiếp theo (17/12/2026, không đổi kết quả, xem CHANGELOG): `.npz` ghi `bn_freeze`, hash tập chọn và
+  `rc_params`, `k` đúng; file `.json` provenance cạnh mỗi `.npz`; `rc.artefacts_from=base` cho ResNet50 bnfz (lệnh tái
+  lập chạy được từ đầu); `paper_tables` kiểm tra đầu vào và ghi `inputs.csv`. Các lượt chạy đã có giữ nguyên (không
+  ghi các trường mới).
 
+### 5.4t Phân tích độ nhạy: bootstrap theo WSI (PCam) và bỏ ảnh test trùng (ISIC) (khai báo 17/12/2026, SAU audit §5.4s và SAU khi đã xem bảng 2026-12-17; TRƯỚC khi tính)
+
+- Lý do: §5.4s — PCam test 4.508 patch từ 94 WSI (bootstrap theo ảnh bỏ qua tương quan trong WSI); ISIC 2016 có
+  ảnh test trùng pixel với ảnh train.
+- **(a) PCam, bootstrap theo cụm WSI**: dự đoán trung bình 3 seed như `paper_tables`; mỗi lần lấy mẫu có hoàn lại
+  các WSI của test (lấy toàn bộ patch của WSI được chọn), bỏ lần lấy mẫu thiếu một lớp (ghi số lần bỏ); 2.000 lần,
+  seed 2026; ΔAP và ΔAUROC, CI 95 % phân vị, p hai phía như §4. Cùng 3 họ Holm của §5.4s, trong mỗi model × metric.
+  WSI lấy từ trường `wsi` của `pcam_imb6.h5` (khớp ảnh qua `src_split` + `src_index`).
+- **(b) ISIC, bỏ ảnh test trùng**: tìm ảnh test trùng pixel (sha1 của mảng ảnh đã tiền xử lý) với bất kỳ ảnh train hoặc
+  val nào; bỏ các ảnh đó khỏi test rồi tính lại AP / AUROC từng seed và bootstrap (theo ảnh, như §4) cho 3 họ Holm.
+- Cách đọc: là PHÂN TÍCH ĐỘ NHẠY, kết quả chính vẫn là bảng §4 / §5.4s. Một so sánh được coi là "vững" nếu kết luận
+  (có / không có ý nghĩa ở p_holm < 0,05, và dấu của Δ) không đổi giữa bảng chính và phân tích độ nhạy; nếu đổi, bài báo
+  báo cả hai và dùng kết quả bảo thủ hơn (theo WSI với PCam) khi diễn giải. Không train lại.
+- Script: `scripts/rc_sensitivity.py`; kết quả ghi vào thư mục snapshot tương ứng.
+- Kết quả (17/12/2026, `results/2026-12-17_cdbdb5b/sensitivity_*.csv`), ΔAP:
+  - **(a) PCam theo WSI** (94 WSI, không lần nào bị bỏ): 26/30 so sánh vững. Vững và có ý nghĩa: **A6 vs A0 ResNet50**
+    (+0,009, CI [0,003; 0,016], p_holm 0,010). MẤT ý nghĩa: A6 vs B2 ResNet50 (+0,012, p_holm 0,015 -> 0,116), A6 vs A0
+    ConvNeXt-T (+0,008, 0,036 -> 0,296), A6 vs BF ConvNeXt-T (−0,012, 0,015 -> 0,085), A6 vs A00 Swin-T (+0,011,
+    0,022 -> 0,086). Diễn giải theo bản WSI (bảo thủ hơn).
+  - **(b) ISIC bỏ 3 ảnh test trùng** (benign ISIC_0001484, ISIC_0001685; malignant ISIC_0000279): AP từng lượt giảm
+    0,004–0,018; 28/30 so sánh vững, Δ đổi tối đa 0,006. Không vững: A0 vs A00 ConvNeXt-T (+0,046, p_holm 0,036 ->
+    0,052); A6 vs A4 ConvNeXt-T đổi dấu quanh 0 (+0,001 -> −0,000, không có ý nghĩa ở cả hai).
+
+### 5.4u Tính lại bootstrap Sens@Spec90/95 của §5.4m (khai báo 17/12/2026, SAU §5.4s / §5.4t, TRƯỚC khi tính)
+
+- Lý do: `rc_audit/recall_bootstrap_A6.csv` (14/12/2026) tính khi PCam chưa đủ BF / BL và trước khi sửa Sens@Spec
+  (§5.4s). Tính lại ĐÚNG thiết kế §5.4m: ensemble 3 seed, paired bootstrap 2.000 lần (phân tầng theo lớp, seed 2026),
+  so sánh A6 vs B0, B2, A0, A00, BF_focal, BL_logit_adj cho Sens@Spec90 và Sens@Spec95, Holm trong mỗi bộ dữ liệu ×
+  model (12 so sánh / họ), hàm `sens_at_spec` đã sửa.
+- Thêm cho PCam bản bootstrap theo cụm WSI (như §5.4t a); diễn giải theo bản WSI. Không thêm so sánh nào khác (A0 vs
+  B0 / B2 chưa khai báo nên không tính). Phân tích bổ sung, chỉ số chính vẫn là AP.
+- Script: `scripts/rc_recall_bootstrap.py`; kết quả vào thư mục snapshot 2026-12-17.
+- Kết quả (17/12/2026, `results/2026-12-17_cdbdb5b/recall_bootstrap.csv`): 1 / 108 so sánh (theo ảnh) có ý nghĩa —
+  PCam Swin-T Sens@Spec95 A6 vs A00 +0,025 (p_holm 0,012; theo WSI 0,036, vững). Mọi so sánh A6 vs B0, B2, A0, BF, BL
+  đều không có ý nghĩa (p_holm nhỏ nhất ISIC 0,74, RSNA 0,59). Trùng kết luận của bản 14/12/2026.
+
+### 5.4v Chẩn đoán phân bố margin của tập chọn (khai báo 17/12/2026, SAU kết quả RQ1–RQ3 §5.4s, TRƯỚC khi tính; chỉ CPU, mô tả)
+
+- Giả thuyết (nguyên nhân 1): TMU dồn tập chọn vào quanh μ, bỏ vùng margin thấp mà ảnh thật có nhiều -> A6 không hơn
+  A0 / A1 / A3, kém ở Sens@Spec90.
+- Đo (mỗi bộ dữ liệu, mỗi lớp, margin E_d m_c như §2): chia margin ảnh thật train lớp c thành 5 bin theo phân vị
+  (Q20, Q40, Q60, Q80; bin 1 = thấp nhất; ảnh thật có m < 0 nằm trong bin thấp). Báo tỉ lệ theo bin của: ảnh thật,
+  pool thô, ℰ_c (sau NC + gate), A00, A0, A1, A3, A4, A6. Thêm khoảng cách tổng biến phân TV(tập chọn, ảnh thật).
+- Khả thi của "khớp phân bố margin" (arm A8 dự kiến, CHƯA khai báo chạy): hạn mức bin b = round(K_c · tỉ lệ ảnh thật
+  bin b); so với số ứng viên ℰ_c trong bin; báo số thiếu.
+- Mô tả, không kiểm định, không vào Holm, không train. Quyết định có khai báo A8 hay không sẽ dựa trên: (i) A6 lệch
+  khỏi phân bố thật rõ hơn A0 (TV lớn hơn ≥ 0,1) và (ii) ℰ_c đủ ứng viên ở bin thấp (thiếu ≤ 10 % K_c) ở ít nhất 2 / 3
+  bộ dữ liệu. Script: `scripts/rc_margin_bins.py`.
+- Kết quả (17/12/2026, `results/2026-12-17_cdbdb5b/margin_bins.csv`, `margin_match_feasibility.csv`):
+  - A1 / A3 / A6 gần như KHÔNG có ảnh ở bin thấp nhất (≤ 2,6 %) và rất ít ở bin cao nhất (ISIC / RSNA ≤ 2 %), dồn vào
+    bin 3–4 (ISIC lành 90 %, RSNA 97–98 %): TMU cắt CẢ HAI đuôi. TV tới phân bố thật: A6 0,24–0,58, A0 0,10–0,35.
+  - Bin thấp bị cắt chủ yếu bởi GATE (trước TMU): ảnh thật có m < 0 chiếm 14–36 % (ISIC ác 36 %), ℰ_c bin 1 = 0 ở
+    ISIC ác và RSNA âm; A0 cũng thiếu bin 1 ở ISIC / RSNA.
+  - Tiêu chí (i) A6 lệch hơn A0 ≥ 0,1: đạt ở ISIC lành, RSNA (2 lớp), PCam âm; không đạt ở ISIC ác (0,08), PCam
+    dương (0,01). Tiêu chí (ii) thiếu ≤ 10 % K_c: chỉ PCam (2,1 / 4,2 %) và RSNA dương (2,3 %); ISIC lành 13 %, ISIC ác
+    32 %, RSNA âm 20 %. -> (ii) KHÔNG đạt ở 2 / 3 bộ dữ liệu: A8 "khớp phân bố margin thật" như mô tả KHÔNG khả thi khi
+    giữ gate m ≥ 0; chưa khai báo A8.
+  - **Quyết định (người dùng, 17/12/2026): KHÔNG thêm arm A8 / A8'**. Kết quả chẩn đoán đưa vào phần Discussion như cơ
+    chế giải thích: gate cắt đuôi margin thấp, TMU cắt thêm cả hai đuôi -> tập A6 hẹp hơn phân bố thật; A0 giữ phân bố
+    rộng hơn của ℰ_c nên không thua A6. Lý do không thêm arm: đặt ra SAU khi xem kết quả (tăng rủi ro chọn lọc kết
+    quả), lợi ích kỳ vọng thấp (A0 vốn đã gần phân bố ℰ_c).
+
+### 5.4w Recall tại độ đặc hiệu khoá trên val (khai báo 17/12/2026, SAU khi xem Recall@0,5 và §5.4u / §5.4v, TRƯỚC khi tính; chỉ CPU)
+
+- Lý do: Recall@0,5 trộn khả năng phân biệt với mức dịch ngưỡng do cách cân bằng lớp (A6 có Specificity cao hơn B0 /
+  B2). Sens@Spec ở §5.4u đọc điểm vận hành từ ROC của chính tập test. Phân tích này khoá ngưỡng trên VAL rồi áp lên
+  test một lần, nên so Recall ở cùng mục tiêu độ đặc hiệu mà không dùng test để chọn ngưỡng.
+- Ngưỡng: mỗi lần chạy (dataset × model × phương pháp × seed), t = ngưỡng thấp nhất trên p_val sao cho Specificity
+  trên val ≥ mục tiêu (dự đoán dương khi p ≥ t), mục tiêu ∈ {0,90; 0,95}. Báo cáo Recall và Specificity trên test.
+  ISIC val chỉ có 109 ảnh âm / 25 ảnh dương nên ngưỡng nhiễu (mục tiêu 0,95 tương ứng ≤ 5 FP trên val), phải nêu.
+- Tổng hợp mô tả: cả 11 phương pháp, trung bình 3 seed rồi 3 backbone; W-T-L theo 9 cặp (backbone, seed).
+- Kiểm định: A6 vs B0, B2, A0, A00, BF_focal, BL_logit_adj (như §5.4u), cho từng mục tiêu; Δ = trung bình 3 seed của
+  Recall(A6) − Recall(đối chứng) với ngưỡng đã khoá; paired bootstrap 2.000 lần phân tầng theo lớp, seed 2026; Holm
+  trong mỗi dataset × model (12 so sánh / họ). PCam thêm bản bootstrap theo cụm WSI và diễn giải theo bản WSI.
+  Không thêm so sánh khác. Phân tích bổ sung, chỉ số chính vẫn là AP.
+- Script: `scripts/rc_spec_locked.py`; kết quả vào `results/2026-12-17_cdbdb5b/spec_locked_{runs,summary,bootstrap}.csv`.
+- Kết quả (17/12/2026): Specificity trên test của mọi phương pháp gần mục tiêu (ISIC 91–93 % / 95–97 %, RSNA ≈ 90 / 95 %,
+  PCam ≈ 89–90 / 94–95 %). Hạng Recall của A6 trong 10 phương pháp (không BL), mục tiêu 0,90 | 0,95: ISIC 4 | 5, RSNA
+  5 | 7, PCam 2 | 1. Khoảng cách giữa các phương pháp còn 1–4 đpt (Recall@0,5: tới 35 đpt). A6 − A0 (đpt, W-T-L):
+  ISIC +1,2 (6-0-3) | +1,3; RSNA −1,9 (1-1-7) | −0,2; PCam +1,0 (8-0-1) | +1,1 (7-1-1). Bootstrap (PCam theo WSI): 6 / 108
+  so sánh có ý nghĩa sau Holm, 5 nghiêng về A6 — ISIC Swin-T 0,95 A6 > B2 (+9,3) và A6 > BF (+11,6); RSNA ConvNeXt-T
+  0,90 A6 > BF (+5,3); PCam ResNet50 0,95 A6 > B2 (+2,8); PCam ConvNeXt-T 0,95 A6 > A00 (+1,7); ngược lại ISIC
+  ResNet50 0,95 A6 < B0 (−10,2). PCam theo ảnh còn A6 > A0 ở ResNet50 0,95 và ConvNeXt-T 0,90, mất ý nghĩa theo WSI.
+  Diễn giải: khi khoá cùng độ đặc hiệu, khoảng cách Recall@0,5 giữa A6 và B0 / B2 gần như biến mất; không có lợi thế
+  nhất quán của A6 so với A0.
+
+### 5.4x A6 với TMU rộng hơn (σ lớn) (khai báo 17/12/2026, SAU khi xem mọi kết quả test và chẩn đoán §5.4v, TRƯỚC khi chạy; người dùng yêu cầu)
+
+- Lý do: §5.4v cho thấy TMU dồn tập chọn của A6 vào ngũ phân vị margin Q3–Q4 (RSNA lớp dương TV 0,58 so với A0
+  0,13), trong khi cổng gần như không đổi phân bố ở RSNA. Giả thuyết: σ lớn hơn làm TMU phẳng hơn, giữ đa dạng margin
+  gần với A0 nhưng vẫn giữ phần độ phủ RDC.
+- Biến thể mới `A6_dass_rc__sigw` (tên nội bộ "A6w"): như A6, giữ η, μ, α, λ, NC, gate, E_d, pool, ngân sách đã khoá;
+  chỉ đổi σ.
+- Chọn σ trên VAL (ConvNeXt-T, seed 2026, như §3): ứng viên σ ∈ {3; 4}, so với cấu hình đã khoá (val AP đã có từ
+  `rc-search`). Chọn val AP lớn nhất; hoà -> giữ cấu hình đã khoá, rồi σ nhỏ hơn. Không nhìn test. Nếu cấu hình đã
+  khoá thắng ở một bộ dữ liệu thì KHÔNG train test cho bộ đó và báo cáo "σ khoá vẫn tốt nhất trên val".
+- Bộ dữ liệu có σ mới: train A6w 3 backbone × seed 2026–2028 (ResNet50 bnfz dùng chung tập chọn như A6), dự đoán test
+  một lần, vào thư mục riêng `results_<run>/predictions_sigw/` (không trộn với bảng chính).
+- Báo cáo (dù kết quả ra sao): (a) AP, AUROC; Recall, Spec, F1, MCC tại 0,5; (b) paired bootstrap ΔAP A6w vs A6 và
+  A6w vs A0 (2.000 lần, seed 2026, ensemble 3 seed), Holm trong mỗi bộ dữ liệu × backbone (2 so sánh / họ), PCam thêm
+  bản theo WSI; (c) phân bố margin theo ngũ phân vị và TV tới ảnh thật như §5.4v. Phân tích khám phá, sau khi đã xem
+  test; không thay A6 trong bảng chính và không đổi kết luận RQ1–RQ3 dù kết quả ra sao.
+- Lệnh: `dass -c <cfg> rc-sigw-search`, rồi `dass -c <cfg> [bnfz] rc-sigw-train --model <m> --seeds <s>`.
+- **HUỶ (17/12/2026, người dùng quyết định, CHƯA chạy lần nào, chưa có val / test của A6w).** Lý do: lưới dò §3 đã
+  có σ = 2; val AP (ConvNeXt-T, seed 2026) RSNA σ 0,5 / 1 / 2 (tốt nhất theo α) = .447 / .448 / .445, σ = 2 ở mọi α
+  ≤ σ = 1 ở α 0,5; ISIC .541 / .534 / .550; PCam .891 / .899 / .894 -> xu hướng trên val không ủng hộ σ lớn hơn và
+  chênh lệch toàn lưới ≈ .02 (cỡ nhiễu một lần chạy). Báo cáo trong bài: bảng σ × α trên val như bằng chứng đã thử
+  nới σ; nêu giới hạn là val AP có thể không nhạy với lợi ích đa dạng margin. Code `rc-sigw-*` giữ lại (không dùng);
+  gói Colab chuẩn bị sẵn ở `/data/honghanh/colab_rsna_sigw/` (không chạy).
+
+### 5.4z Trình bày A3 làm phương pháp chính trong bài (quyết định 17/12/2026, SAU mọi kết quả test; người dùng quyết định)
+
+- Bài báo bản "core" (bỏ B2, BF, BL) trình bày A3_tmu_poolcov làm luật được đề xuất. Đây là lựa chọn HẬU KIỂM dựa
+  trên thứ hạng trung bình trên test (6 metric × 9 ô: A3 3,16; A6 3,66; A0 4,20), KHÔNG phải giả thuyết khai báo trước.
+- Không đổi phân tích: không dò lại tham số cho A3 (dùng η, μ, σ, α của A6), không thêm kiểm định A3 vs A0, không đổi
+  họ Holm; kiểm định duy nhất liên quan là A6 vs A3 (primary_rq, 0/9 ΔAP có ý nghĩa).
+- Bài phải nêu rõ: A6 là luật khai báo trước, A3 được chọn sau khi xem test, khác biệt không có ý nghĩa. Muốn xác nhận
+  A3 cần nghiên cứu mới khai báo trước trên dữ liệu chưa xem test (ví dụ §5.4k).
+- **Cập nhật 17/12/2026 (người dùng quyết định, sau audit; chỉ đổi cách trình bày, không chạy gì thêm):**
+  - Bài A3 hiện hành là `TMU-PC_bai_bao_A3_chinh_EN/VI` (`paper/build_paper_a3*.py`), gồm đủ 11 cách xây dựng
+    (có B2, BF, BL), cộng kiểm định §5.4aa. Câu "bản core bỏ B2, BF, BL" ở trên đã lỗi thời.
+  - Xếp hạng Recall@0,5 trong bài KHÔNG tính BL (dự đoán bằng logit chưa điều chỉnh, §5.4l): A3 đứng 1/3/3 trên 10
+    (ISIC/RSNA/PCam). BL vẫn được in trong bảng, đánh dấu † và không xếp hạng.
+  - Chỉ số chính vẫn là AP; Recall@0,5 và Specificity là khám phá.
+  - Hình 3 (phân bố margin) vẽ thêm A3 bên cạnh ảnh thật, A0 và A6.
+  - Giới hạn phải nêu: tham số của A3 là tham số dò cho A6; chưa có kiểm định A3 vs A0.
+
+### 5.4aa A3 so với baseline tại ngưỡng 0,5 (khai báo 17/12/2026, SAU khi xem mọi kết quả test và bảng mô tả A3 vs B0 / B2 / BF / BL; TRƯỚC khi tính; người dùng yêu cầu; chỉ CPU)
+
+- Câu hỏi: tại ngưỡng cố định 0,5, A3_tmu_poolcov có khác B0, B2_ros, BF_focal, BL_logit_adj về Recall, F1, MCC không
+  (bảng mô tả: A3 hơn B0 / BF về Recall 9/9 ô, hơn B2 / BL về F1 7–8/9 ô, MCC 8/9 ô).
+- Dự đoán đã có, không train. Mỗi seed: dự đoán dương khi p_test ≥ 0,5; Δ = trung bình 3 seed của metric(A3) −
+  trung bình 3 seed của metric(baseline) (khớp bảng mô tả theo seed).
+- Paired bootstrap 2.000 lần, seed 2026, lấy mẫu theo ảnh phân tầng theo lớp (cùng chỉ số ảnh cho cả hai phương pháp
+  và cả 3 seed); PCam thêm bản theo cụm WSI và diễn giải theo bản WSI. p hai phía; Holm trong mỗi bộ dữ liệu × model
+  × kiểu bootstrap (12 so sánh = 3 metric × 4 baseline).
+- BL dự đoán bằng logit CHƯA điều chỉnh (§5.4l) nên ngưỡng 0,5 của BL không tương đương với các phương pháp khác: báo
+  cáo nhưng ghi rõ giới hạn này.
+- Hậu kiểm, chọn sau khi đã thấy A3 xếp hạng tốt và thấy bảng mô tả; không vào họ Holm chính, không đổi kết luận RQ.
+  Báo cáo mọi kết quả dù ra sao. Script `scripts/rc_a3_t05_bootstrap.py`; kết quả vào snapshot 2026-12-17
+  (`a3_t05_bootstrap.csv`).
+- Kết quả (17/12/2026; ISIC / RSNA theo ảnh, PCam theo WSI; 108 so sánh, 51 có p_Holm < 0,05). Số ô có ý nghĩa
+  (A3 hơn / A3 kém) trên 9 ô:
+
+  | | B0 | B2 (ROS) | BF | BL |
+  |---|---|---|---|---|
+  | Recall | 9 / 0 | 1 / 2 | 8 / 0 | 1 / 6 |
+  | F1 | 4 / 0 | 1 / 0 | 4 / 1 | 2 / 0 |
+  | MCC | 3 / 0 | 1 / 0 | 4 / 2 | 2 / 0 |
+
+  A3 hơn B0 / BF chủ yếu ở Recall (lệch ngưỡng của hai arm không cân bằng); so với B2 / BL (cũng cân bằng lớp) gần
+  như không khác về F1 / MCC (1–2 / 9 ô) và Recall thấp hơn BL ở 6 / 9 ô. A3 kém BF về MCC ở PCam (ResNet50,
+  ConvNeXt-T). Diễn giải: lợi thế của A3 ở ngưỡng 0,5 đến từ việc cân bằng lớp, không phân biệt được với ROS / BL.
+
+### 5.5 Còn để ngỏ
 
 - Xác minh "phù hợp bệnh học" bằng một bộ kiểm tra độc lập với E_d và một mẫu ảnh chọn cho bác sĩ xem.
 - Gate vẫn loại mọi ảnh sinh có m < 0, nên A7 chỉ phủ được vùng SÁT ca khó nhất.
@@ -603,3 +762,17 @@ dass -c configs/server/isic2016_rc.yaml rc-search       # GPU: 15 lần train Co
 dass -c configs/server/isic2016_rc.yaml rc-train --model ConvNeXtTiny --seeds 2026
 dass -c configs/server/isic2016_rc.yaml evaluate --skip-generative
 ```
+
+### 5.4ab CI mô tả ΔAP lấy A3 làm trục cho Hình 2 bài TMU-PC (khai báo 17/12/2026, SAU khi xem mọi kết quả test, TRƯỚC khi tính; người dùng yêu cầu; chỉ CPU)
+
+- Mục đích: chỉ để vẽ lại Hình 2 với A3 làm trục. Đây KHÔNG phải kiểm định mới.
+- ΔAP = AP(A3_tmu_poolcov) − AP(đối chứng), với đối chứng là A0_random, A1_tmu và A6_dass_rc. Tính cho 3 bộ dữ liệu × 3 backbone.
+- Cách tính giống `scripts/paper_tables.py`: dự đoán trung bình qua 3 seed, `paired_bootstrap_auc` phân tầng theo lớp,
+  2000 lần, seed 2026, cắt ảnh theo ảnh (không cụm WSI).
+- Chỉ báo cáo Δ và CI 95 %. Không dùng p, không Holm, không tuyên bố "có ý nghĩa". Không đổi họ kiểm định đã có.
+- Kiểm tra tính đúng: A3 − A6 phải bằng −(A6 − A3) trong `paired_bootstrap.csv`.
+- Output: `results/2026-12-17_cdbdb5b/a3_axis_ci.csv` (script `scripts/rc_a3_axis_ci.py`).
+- **Kết quả (17/12/2026, mô tả, không hiệu chỉnh):** kiểm tra tính đúng đạt (A3 − A6 = −(A6 − A3), sai khác 0).
+  - CI loại 0: A3 > A0 trên PCam ở cả 3 backbone (+0,010 / +0,005 / +0,007); A3 > A1 ở ISIC ConvNeXt-T (+0,028);
+    A3 < A1 ở PCam ConvNeXt-T (−0,005). Các ô còn lại CI chứa 0; ISIC và RSNA không có ô A3 vs A0 loại 0.
+  - Dùng cho Hình 2 bài TMU-PC (`paper/figures/fig2_forest_a3_{en,vi}.png`); các bài DASS-RC giữ Hình 2 trục A6.

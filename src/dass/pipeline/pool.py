@@ -35,7 +35,7 @@ def best_kimg(ctx: Context) -> int:
 
 
 def resolve_pool(ctx: Context, cls: str, n_images: int, seed: int, generate_if_missing: bool,
-                  label: str = "") -> CandidatePool:
+                  label: str = "", data_dir: Path | None = None) -> CandidatePool:
     """`label` (vd "_probe"): thư mục / zip riêng -> hai pool cùng lớp không ghi đè nhau. Mặc định "" = tên gốc."""
     from ..models.generator.sampler import archive_pool, generate_images, match_resize_chain, pool_tag, restore_pool
 
@@ -43,7 +43,7 @@ def resolve_pool(ctx: Context, cls: str, n_images: int, seed: int, generate_if_m
     force_gray = cfg.data.force_grayscale
     tag = pool_tag(best_kimg(ctx), n_images, ctx.channels, force_gray)
     pool_name = f"pool_{cls}{label}"
-    raw_zip = layout.data_dir / f"{pool_name}_{tag}.zip"
+    raw_zip = (data_dir or layout.data_dir) / f"{pool_name}_{tag}.zip"
     raw_dir = layout.candidates / pool_name
     raw = restore_pool(raw_zip, raw_dir)
     if raw is None:

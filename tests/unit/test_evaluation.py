@@ -315,3 +315,14 @@ def test_family_groups_keep_other_families_unchanged():
     fam = dict(zip(zip(after.method, after.vs), after.family))
     assert fam[("C6", "B2")] == "design2_primary" and fam[("C6", "B0")] == "design2_primary"
     assert fam[("C6", "C1")] == "design2_exploratory" and fam[("C0", "B0")] == "design2_exploratory"
+
+
+def test_protocol_mismatch_bn_freeze_and_selection(tmp_path):
+    out = tmp_path / "r.npz"
+    np.savez(out, augment=False, class_weight=False, bn_freeze=True, selection_sha1="abc")
+    assert protocol_mismatch(out, {"augment": False, "bn_freeze": True, "selection_sha1": "abc"}) is None
+    assert "bn_freeze" in protocol_mismatch(out, {"bn_freeze": False})
+    assert "selection_sha1" in protocol_mismatch(out, {"selection_sha1": "def"})
+    old = tmp_path / "old.npz"                      # .npz cũ không ghi bn_freeze / selection_sha1 -> không coi là lệch
+    np.savez(old, augment=False, class_weight=False)
+    assert protocol_mismatch(old, {"bn_freeze": True, "selection_sha1": "x"}) is None

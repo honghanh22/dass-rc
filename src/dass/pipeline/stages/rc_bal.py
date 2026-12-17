@@ -239,7 +239,7 @@ def probe(cfg: Config, model: str, n_majority: int = 1000) -> pd.DataFrame:
     layout = ctx.layout
     maj, mino, _ = deficit(ctx)
     synth_maj = resolve_pool(ctx, maj, pool_size(ctx, cfg.rc.pool_mult)[maj], _pool_seed(cfg, ctx, maj), False,
-                             label="_rc").final[:n_majority]
+                             label="_rc", data_dir=ctx.layout.rc_data_dir).final[:n_majority]
     sets = {"real_majority": ctx.val_paths[maj], "synth_majority": synth_maj, "real_minority": ctx.val_paths[mino]}
     log.info("Số ảnh: %s", {k: len(v) for k, v in sets.items()})
     rows = []

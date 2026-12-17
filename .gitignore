@@ -44,3 +44,7 @@ results_tables/
 *.pem
 kaggle.json
 .git-credentials
+
+# Bản docx / pdf sinh từ paper/build_paper*.py
+paper/build/
+paper/pylib/

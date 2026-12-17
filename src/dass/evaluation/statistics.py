@@ -9,6 +9,16 @@ from sklearn.metrics import average_precision_score, roc_auc_score
 SCORE_FUNCS = {"roc_auc": roc_auc_score, "pr_auc": average_precision_score}   # pr_auc = AP (sklearn), không phải hình thang
 
 
+def _sens_at(spec: float):
+    def f(y, p):
+        from .classification import sens_at_spec
+        return sens_at_spec(y, p, spec)
+    return f
+
+
+SCORE_FUNCS.update(sens_at_spec90=_sens_at(0.90), sens_at_spec95=_sens_at(0.95))   # §5.4m / §5.4u
+
+
 def paired_bootstrap_auc(y: np.ndarray, p_a: np.ndarray, p_b: np.ndarray, n_boot: int,
                          seed: int, metric: str = "roc_auc") -> tuple[float, float, float, float]:
     """Δ = metric(a) − metric(b), metric ∈ {roc_auc, pr_auc (AP)}; bootstrap phân tầng theo lớp (mỗi mẫu đủ hai lớp).
@@ -24,6 +34,29 @@ def paired_bootstrap_auc(y: np.ndarray, p_a: np.ndarray, p_b: np.ndarray, n_boot
     p_value = min(1.0, 2 * min((diffs <= 0).mean(), (diffs >= 0).mean()))
     lo, hi = np.percentile(diffs, [2.5, 97.5])
     return float(obs), float(lo), float(hi), float(p_value)
+
+
+def paired_cluster_bootstrap(y: np.ndarray, p_a: np.ndarray, p_b: np.ndarray, clusters: np.ndarray, n_boot: int,
+                             seed: int, metric: str = "pr_auc") -> tuple[float, float, float, float, int]:
+    """Như `paired_bootstrap_auc` nhưng lấy mẫu có hoàn lại theo CỤM (ví dụ WSI): mỗi lần chọn |cụm| cụm, lấy toàn bộ
+    ảnh của cụm được chọn. Lần lấy mẫu thiếu một lớp bị bỏ. Trả về (Δ, CI95 thấp, CI95 cao, p hai phía, số lần bỏ)."""
+    score = SCORE_FUNCS[metric]
+    rng = np.random.default_rng(seed)
+    clusters = np.asarray(clusters)
+    uniq, inv = np.unique(clusters, return_inverse=True)
+    members = [np.flatnonzero(inv == k) for k in range(len(uniq))]
+    diffs, skipped = [], 0
+    for _ in range(n_boot):
+        idx = np.concatenate([members[k] for k in rng.integers(0, len(uniq), len(uniq))])
+        if y[idx].min() == y[idx].max():
+            skipped += 1
+            continue
+        diffs.append(score(y[idx], p_a[idx]) - score(y[idx], p_b[idx]))
+    diffs = np.asarray(diffs)
+    obs = score(y, p_a) - score(y, p_b)
+    p_value = min(1.0, 2 * min((diffs <= 0).mean(), (diffs >= 0).mean()))
+    lo, hi = np.percentile(diffs, [2.5, 97.5])
+    return float(obs), float(lo), float(hi), float(p_value), skipped
 
 
 def holm_adjust(p_values) -> np.ndarray:

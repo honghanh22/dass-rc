@@ -5,6 +5,19 @@ produce each result, and which file to compare with each table. Data sources and
 [DATA.md](DATA.md). The full experimental log, including every post-hoc decision with its date, is
 [METHOD_RC.md](METHOD_RC.md) (Vietnamese).
 
+**Pre-specified rule vs. paper focus.** The pre-specified rule is A6 (DASS-RC); all Holm families keep it on the
+left-hand side. The current paper presents A3 (`A3_tmu_poolcov`, "TMU-PC") as its main rule, a choice made after the
+test results were seen (METHOD_RC §5.4z). Its extra analyses are post hoc and are reproduced as follows:
+
+| Paper element | Command | Output |
+|---|---|---|
+| A3 vs. B0 / B2 / BF / BL at threshold 0.5 (Table 9, §5.4aa) | `python scripts/rc_a3_t05_bootstrap.py` | `results/2026-12-17_cdbdb5b/a3_t05_bootstrap.csv` |
+| Descriptive ΔAP CIs, A3 − {A0, A1, A6} (Figure 2, §5.4ab) | `python scripts/rc_a3_axis_ci.py` | `results/2026-12-17_cdbdb5b/a3_axis_ci.csv` |
+| Figures 1–3 | `python paper/figs.py en` / `vi` | `paper/figures/` |
+| Paper (EN / VI) | `python paper/build_paper_a3.py <out.docx>` / `build_paper_a3_vi.py` | Word file |
+
+A3 reuses the hyper-parameters tuned for A6 (η, μ by A2 / A1; σ, α by A6), so it was not tuned for itself.
+
 ## 1. Where the method lives
 
 | Step | Code | Config keys |
@@ -35,7 +48,7 @@ in each batch comes from the sampler.
 |---|---|---|---|
 | Locked DASS-RC hyper-parameters | `configs/server/<ds>_rc.yaml` | `dass -c … rc-search` | `checkpoints_<run_tag>/data/rc_params.json`, search log `results_<run_tag>/metrics/rc_search.csv` |
 | Selected synthetic image IDs per method and class | same | `dass -c … rc-select` (also run by `rc-train`) | `checkpoints_<run_tag>/data/rc_selections/final.json` |
-| One trained run (model × method × seed) | same (+ `--set classifier.bn_freeze=true --tag bnfz` for ResNet50) | `dass -c … rc-train --model M --seeds S` | `results_<run_tag>[_bnfz]/predictions/<M>__<method>_k3__s<S>.npz` |
+| One trained run (model × method × seed) | same (+ `--set classifier.bn_freeze=true --set rc.artefacts_from=base --tag bnfz` for ResNet50) | `dass -c … rc-train --model M --seeds S` | `results_<run_tag>[_bnfz]/predictions/<M>__<method>_k3__s<S>.npz` |
 | Main table (AP, ROC-AUC, Sens@Spec, MCC…; mean ± SD over 3 seeds) | – | `python scripts/paper_tables.py` | `summary.csv`, `per_seed_metrics.csv` |
 | Paired comparisons (ΔAP, ΔROC-AUC, 95 % CI, Holm) | – | `python scripts/paper_tables.py` | `paired_bootstrap.csv` |
 | Selection reproducibility check | – | `python scripts/verify_rc_selection.py <checkpoints_dir>` | stdout |
@@ -112,6 +125,7 @@ the same filtered pool, budget and training recipe. Two consequences for interpr
 
 | # | Issue | Affects | How to check / fix |
 |---|---|---|---|
+| 0 | **Post-hoc choice of the paper's main rule.** A3 (TMU-PC) was chosen as the paper's focus after test results were seen; it reuses A6's hyper-parameters; A3 vs. A0 is not in a pre-specified family. | the paper's main claim | Treat A3 results as exploratory; confirmation needs a pre-registered study on unseen data. |
 | 1 | **Post-hoc arms.** A00, A7, AUM / calibrated gates, the ×2-steps arms, BF / BL and design 2 (minority-only synthetic) were declared after test results of A0–A6 were seen (dates in METHOD_RC.md). | interpretation | Report them as exploratory, separately from the pre-declared A6 vs. A1 / A3 / A4 family. |
 | 2 | **Unequal exposure to real images.** With the class × source sampler, half of each batch is synthetic, so in the same number of steps the `A*` methods see each real image about half as often as B0 / B2 / BF / BL. | A vs. B comparisons, not A0 vs. A6 | `A0_random_x2`, `A6_dass_rc_x2` (double steps) exist for PCam, seed 2026, only. |
 | 3 | **Validation used three times** (hyper-parameter search, checkpoint, threshold). The search used one backbone and one seed. Test is never used for any choice. | A6 / A1–A4 vs. A0 (A0 is not tuned) | Expected optimistic bias for tuned methods on validation, not on test. |

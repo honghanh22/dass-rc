@@ -30,7 +30,7 @@ esac
 SEEDS="2026 2027 2028"
 METHODS="B0_imbalanced B2_ros BF_focal BL_logit_adj A00_random_raw A0_random A1_tmu A2_rdc A3_tmu_poolcov A4_maxmargin_rdc A6_dass_rc"
 # ResNet50 is reported with frozen BatchNorm only; its runs live in a separate folder (--tag bnfz)
-declare -A MODEL_ARGS=([ResNet50]="--set classifier.bn_freeze=true --tag bnfz" [ConvNeXtTiny]="" [SwinT]="")
+declare -A MODEL_ARGS=([ResNet50]="--set classifier.bn_freeze=true --set rc.artefacts_from=base --tag bnfz" [ConvNeXtTiny]="" [SwinT]="")
 
 run() { echo "+ $*"; "$@"; }
 

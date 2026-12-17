@@ -196,6 +196,8 @@ class RCConfig:
     alpha_grid: list[float] = field(default_factory=lambda: [0.25, 0.5, 0.75])
     search_model: str = "ConvNeXtTiny"
     search_seed: int = 2026
+    # §5.4x (khai báo 17/12/2026, sau kết quả test): A6w = A6 với σ lớn hơn, chọn trên VAL so với σ đã khoá
+    sigw_grid: list[float] = field(default_factory=lambda: [3.0, 4.0])
     # A7 (sau kết quả A0–A6): w(x) = (1 − ρ)/N + ρ·d(x)/Σd, d = loss B0 dự đoán chéo k-fold trên train
     rho_grid: list[float] = field(default_factory=lambda: [0.25, 0.5, 0.75])
     difficulty_folds: int = 5
@@ -206,6 +208,9 @@ class RCConfig:
     aum_bin_quantile: float = 99.0
     # §5.4f: gate m ≥ phân vị ε của m ảnh thật train cùng lớp
     cal_eps: float = 0.1
+    # nơi đọc / ghi pool, rc_cache, rc_params, nc_confirmed, rc_selections: "" = run_tag hiện tại, "base" = run_tag
+    # trước --tag (ResNet50 `--tag bnfz` dùng chung artefact chọn ảnh với run gốc), hoặc một run_tag cụ thể
+    artefacts_from: str = ""
 
 
 @dataclass
