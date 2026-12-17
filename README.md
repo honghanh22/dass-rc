@@ -48,11 +48,13 @@ training set does not change; each batch of 16 holds 4 real negative, 4 syntheti
 | NC | drop pixel duplicates and confirmed near-copies of any training image; `τ_NC` = 1st percentile of real nearest-neighbour distances (Inception-v3) | `selection/rc.py::nc_check` |
 | Gate | keep candidates with `E_d` class margin `m_c(q) ≥ δ = 0` | `selection/rc.py::gate` |
 | TMU | `T(q) = exp(−(m̄(q) − μ_c)² / 2σ²)`, `m̄` = margin standardised by real images of class `c` | `selection/rc.py::tmu` |
-| RDC | `C(U) = Σ_x w(x)[max_{q∈U} κ(x,q) + λ·log(1 + Σ_{q∈U} κ(x,q))]`, Gaussian kernel on `E_d` features, anchors = real images of class `c` | `selection/rc.py::coverage` |
-| Objective | `F(U) = (α/K)·Σ_{q∈U} T(q) + (1 − α)·C(U)`, monotone submodular, exact lazy greedy | `selection/rc.py::greedy_select` |
+| Coverage | `C_X(U) = Σ_{x∈X} w(x)[max_{q∈U} κ(x,q) + λ·log(1 + Σ_{q∈U} κ(x,q))]`, Gaussian kernel on `E_d` features, `w = 1/|X|`, `λ = 0.01`, bandwidth `h = η·h⁽⁰⁾` (median heuristic on real images) | `selection/rc.py::coverage` |
+| PC | pool coverage: `C_X` with anchors `X = ℰ_c`, the eligible synthetic pool itself (ablations A2 / A4 use `X` = real training images of class `c`, called RDC) | `selection/rc.py::select_class` |
+| Objective | TMU-PC: `F(U) = (α/K)·Σ_{q∈U} T(q) + (1 − α)·C_{ℰ_c}(U)`, monotone submodular, exact lazy greedy | `selection/rc.py::greedy_select` |
 
-`E_d` is a DenseNet-121 trained on real training images only. η, μ, σ, α are chosen on the **validation** set (one
-backbone, one seed) and locked before any test prediction.
+`E_d` is a DenseNet-121 trained on real training images only. η, μ, σ, α were chosen on the **validation** set (one
+backbone, one seed) for the pre-specified variant, locked before any test prediction, and reused unchanged for TMU-PC
+(no separate tuning for TMU-PC).
 
 | Code | Method | Training data |
 |---|---|---|
@@ -63,6 +65,7 @@ backbone, one seed) and locked before any test prediction.
 | `A0_random` | random from the eligible pool | same |
 | `A1_tmu`, `A2_rdc`, `A4_maxmargin_rdc` | ablations of the selection rule | same |
 | `A3_tmu_poolcov` | **TMU-PC**: TMU + coverage of the eligible synthetic pool (focus of the paper, chosen post hoc) | same |
+| `A5_poolcov` | pool coverage only (TMU-PC with α = 0); declared 2026-12-17 for the confirmatory study, not yet run (`dass rc-poolcov`) | same |
 
 ## Repository layout
 
@@ -93,7 +96,7 @@ backbone, one seed) and locked before any test prediction.
 ## Installation
 
 ```bash
-git clone https://github.com/honghanh22/tmu-pc.git && cd dass-rc
+git clone https://github.com/honghanh22/tmu-pc.git && cd tmu-pc
 python -m venv .venv && source .venv/bin/activate        # Python 3.10–3.12
 pip install -r requirements-dev.txt && pip install -e . --no-deps   # CPU part: config, selection, evaluation, tests
 ```
@@ -163,9 +166,10 @@ calibration, not used to rank methods). Paired tests use the seed ensemble (mean
 
 ## Results
 
-Prediction files exist for ISIC, RSNA and PCam (3 backbones × 3 seeds) for B0, B2, A00 and A0–A4. The loss
-baselines BF / BL are complete on ISIC and RSNA; PCam BF / BL currently have 2 seeds for ResNet50 and 1 seed for the
-other backbones. `scripts/paper_tables.py` regenerates every number from those files; a snapshot is kept in
+Prediction files are complete for ISIC, RSNA and PCam (3 backbones × 3 seeds) for B0, B2, BF, BL, A00 and A0–A4:
+10 methods × 27 = 270 runs. The TMU-PC result set is exported by `scripts/rc_tmu_pc_export.py` to
+[`results/2026-12-17_cdbdb5b/paper_tmu_pc/`](results/2026-12-17_cdbdb5b/paper_tmu_pc/). A confirmatory study on a
+new dataset (ISIC 2020) is declared in METHOD_RC.md §5.4ad and not yet run. `scripts/paper_tables.py` regenerates every number from those files; a snapshot is kept in
 [`results/`](results/) with the date and commit it was produced from.
 
 <!-- Numbers are intentionally not copied here until the experiment set is final; see results/summary.csv. -->

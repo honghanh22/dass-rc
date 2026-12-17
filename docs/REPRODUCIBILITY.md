@@ -136,7 +136,7 @@ the same filtered pool, budget and training recipe. Two consequences for interpr
 | 6 | **Large NC removal on PCam** (negative pool 54,036 → 32,967, 39 %). | PCam pool composition | `rc_nc_review/` and `rc_cache.npz` (`*__nc_dup_of`) show which rule removed each image. |
 | 7 | **`*_rc.yaml` lists one backbone and one seed** (`ConvNeXtTiny`, `2026`), the setting of the first phase. The full grid is passed on the command line (`--model`, `--seeds`). | convenience | Use `scripts/reproduce_rc.sh`. |
 | 8 | **Documents of the earlier DASS 2.0.0 pipeline** (minority-only synthetic images, M1–M6, ROC-AUC checkpoint, threshold 0.5) are kept in `docs/legacy/`. The RC pipeline uses all-class synthetic images, PR-AUC checkpoint and the validation max-MCC threshold. | documentation | `docs/GUIDE.md`, `docs/METHOD_RC.md`, this file and the README describe the RC pipeline; the code still supports the earlier pipeline. |
-| 9 | **PCam BF / BL** are not complete for seeds 2027–2028 at the time of writing. | PCam loss baselines | `paper_tables.py` reports `n_seeds` per cell; cells with fewer than 3 seeds are excluded from paired tests. |
+| 9 | **Tuning.** η, μ, σ, α were tuned on validation for the pre-specified variant and reused for TMU-PC without separate tuning; the tuning backbone / seed (ConvNeXt-T, 2026) is also part of the reported runs. | all A methods | METHOD_RC.md §3, §5.4z. |
 
 ## 7. Environment used for the reported runs
 

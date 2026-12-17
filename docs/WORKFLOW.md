@@ -4,7 +4,7 @@
 
 | Nơi | Vai trò |
 |---|---|
-| **Server** (`dsserver`, `~/isic-dass`, env `honghanh`) | Nơi chạy chính của DASS-RC: dữ liệu ở `/data/honghanh/datasets/`, kết quả ở `/data/honghanh/results/<bộ>/`. GPU dùng chung một RTX 3090 Ti |
+| **Server** (`dsserver`, `~/isic-dass`, env `honghanh`) | Nơi chạy chính của TMU-PC: dữ liệu ở `/data/honghanh/datasets/`, kết quả ở `/data/honghanh/results/<bộ>/`. GPU dùng chung một RTX 3090 Ti |
 | **GitHub** (`honghanh22/tmu-pc`) | Bản code chính thức; Colab lấy code từ đây |
 | **Google Colab** (khi GPU server bận) | Chạy job lẻ bằng notebook riêng; dữ liệu đưa lên qua Google Drive, kết quả chép về server để kiểm tra rồi mới vào `predictions/` |
 
@@ -83,7 +83,7 @@ Server**. Lưu notebook (Ctrl+S) để output được ghi vào file `.ipynb`.
 - Giao thức classifier (không augmentation, không class weight, chọn epoch theo `val_pr_auc`, `fixed_steps`) không
   ghi đè trong `configs/datasets/`, để mọi bộ dữ liệu cùng giao thức (có test).
 - Thêm tên file experiment vào `EXPERIMENTS` trong `tests/unit/test_config.py`, rồi `pytest`.
-- `rc.pool_mult` (k = 3) và mọi tham số DASS-RC / E_d **không** được ghi đè trong `configs/datasets/`. Mỗi lớp c có
+- `rc.pool_mult` (k = 3) và mọi tham số TMU-PC / E_d **không** được ghi đè trong `configs/datasets/`. Mỗi lớp c có
   pool ⌈3·K_c⌉ ảnh sinh, K_c = số ảnh thật train của lớp.
 - Thêm `configs/server/<tên>_rc.yaml` (dataset + `rc_common.yaml`).
 

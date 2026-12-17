@@ -131,7 +131,7 @@ p = para([('Tóm tắt. ', True), (
     'có ý nghĩa so với baseline mất cân bằng và focal loss ở 9 và 8 trong chín ô bộ dữ liệu × backbone, nhưng không '
     'khác nhất quán với các baseline có cân bằng lớp (lặp mẫu và logit adjustment). Chênh lệch AP là nhỏ: TMU-PC cao hơn chọn '
     'ngẫu nhiên với khoảng tin cậy không chứa 0 chỉ trên PCam, và trên RSNA và PCam focal '
-    'loss và logit adjustment đạt AP cao hơn TMU-PC 0,004–0,019. TMU-PC được xác '
+    'loss và logit adjustment đạt AP cao hơn TMU-PC 0,003–0,019. TMU-PC được xác '
     'định là luật xếp hạng tốt nhất sau khi đã xem kết quả test. Vì vậy chúng tôi trình '
     'bày TMU-PC như một ứng viên cần đánh giá xác nhận, chưa phải một cải tiến đã được chứng minh.', False)])
 para([('Từ khoá: ', True), ('dữ liệu tổng hợp, GAN, chọn lọc dữ liệu, đa dạng, mất cân bằng lớp, phân loại ảnh y tế',
@@ -370,9 +370,9 @@ table('Độ nhạy / độ đặc hiệu (%) tại ngưỡng 0,5, trung bình t
 para('Tại ngưỡng 0,5 (Bảng 7), mọi biến thể có ảnh sinh đều tăng độ nhạy so với B0 nhưng giảm độ đặc hiệu. Không tính BL (dự đoán bằng logit chưa điều chỉnh nên điểm làm việc tại 0,5 không so sánh được), TMU-PC xếp '
      'thứ 1, 3 và 2 trong chín cách xây dựng về độ nhạy trên ISIC, RSNA và PCam (57,2 %, 63,7 % và 84,0 %, so với '
      '51,6 %, 62,9 % và 82,3 % của A0 và 39,1 %, 24,8 % và 77,4 % của B0); độ đặc hiệu thấp hơn A0 2,4 điểm '
-     'trên ISIC và bằng A0 trên RSNA và PCam (chênh không quá 0,1 điểm). Để tách khả năng phân biệt khỏi việc dịch ngưỡng, chúng '
+     'trên ISIC và bằng A0 trên RSNA và PCam (chênh không quá 0,2 điểm). Để tách khả năng phân biệt khỏi việc dịch ngưỡng, chúng '
      'tôi khoá ngưỡng trên tập val sao cho độ đặc hiệu đạt 90 % rồi áp lên tập test một lần. Theo cách này, chênh lệch '
-     'độ nhạy chỉ còn vài điểm: TMU-PC so với A0 là +2,4, −0,2 và +0,9 điểm trên ISIC, RSNA và PCam (50,5, 56,1 và '
+     'độ nhạy chỉ còn vài điểm: TMU-PC so với A0 là +2,4, −0,1 và +0,9 điểm trên ISIC, RSNA và PCam (50,5, 56,1 và '
      '91,2 %). Các so sánh này không thuộc các họ được kiểm định.')
 H('5.3  TMU-PC so với các baseline cân bằng lớp tại ngưỡng mặc định', 2)
 T = pd.read_csv(f'{SNAP}/a3_t05_bootstrap.csv')

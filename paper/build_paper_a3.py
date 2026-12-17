@@ -105,7 +105,7 @@ p = para([('Abstract. ', True), (
     'threshold it achieved significantly higher recall than the imbalanced baseline and focal loss in 9 and 8 of nine '
     'dataset × backbone cells, but did not differ consistently from the class-balanced baselines (oversampling and '
     'logit adjustment). The differences in AP were small: TMU-PC exceeded random selection with intervals excluding zero only on PCam, '
-    'and on RSNA and PCam focal loss and logit adjustment reached 0.004–0.019 higher AP than TMU-PC. TMU-PC was '
+    'and on RSNA and PCam focal loss and logit adjustment reached 0.003–0.019 higher AP than TMU-PC. TMU-PC was '
     'identified as the best-ranked rule after the test results were seen. We therefore report TMU-PC as a candidate for confirmatory '
     'evaluation rather than as an established improvement.', False)])
 para([('Keywords: ', True), ('synthetic data, GAN, data selection, diversity, class imbalance, medical image '
@@ -355,9 +355,9 @@ table('Recall / specificity (%) at threshold 0.5, averaged over backbones and se
 para('At threshold 0.5 (Table 7), every synthetic-image variant increased recall over B0 at the cost of specificity. '
      'Excluding logit adjustment (BL), whose 0.5 operating point is not comparable because it predicts with unadjusted logits, TMU-PC ranked 1st, 3rd and 2nd of nine constructions in recall on ISIC, RSNA and PCam (57.2 %, 63.7 % and '
      '84.0 %, versus 51.6 %, 62.9 % and 82.3 % for A0 and 39.1 %, 24.8 % and 77.4 % for B0), with specificity '
-     '2.4 points lower than A0 on ISIC and equal on RSNA and PCam (within 0.1 points). To separate discrimination from threshold shift, we fixed the '
+     '2.4 points lower than A0 on ISIC and equal on RSNA and PCam (within 0.2 points). To separate discrimination from threshold shift, we fixed the '
      'decision threshold on validation data to reach 90 % specificity and applied it once to the test set. Under '
-     'this protocol recall differences shrank to a few points: TMU-PC versus A0 was +2.4, −0.2 and +0.9 points on '
+     'this protocol recall differences shrank to a few points: TMU-PC versus A0 was +2.4, −0.1 and +0.9 points on '
      'ISIC, RSNA and PCam (50.5, 56.1 and 91.2 %). These '
      'contrasts were not part of the tested families.')
 H('5.3  TMU-PC versus rebalancing baselines at the default threshold', 2)
