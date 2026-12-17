@@ -776,3 +776,13 @@ dass -c configs/server/isic2016_rc.yaml evaluate --skip-generative
   - CI loại 0: A3 > A0 trên PCam ở cả 3 backbone (+0,010 / +0,005 / +0,007); A3 > A1 ở ISIC ConvNeXt-T (+0,028);
     A3 < A1 ở PCam ConvNeXt-T (−0,005). Các ô còn lại CI chứa 0; ISIC và RSNA không có ô A3 vs A0 loại 0.
   - Dùng cho Hình 2 bài TMU-PC (`paper/figures/fig2_forest_a3_{en,vi}.png`); các bài DASS-RC giữ Hình 2 trục A6.
+
+### 5.4ac Bỏ A6 khỏi bài TMU-PC (quyết định 17/12/2026, người dùng; chỉ đổi cách trình bày, không chạy gì thêm)
+
+- Bài TMU-PC (`paper/build_paper_a3*.py`) không còn báo cáo A6: không có trong bảng, hình hay so sánh nào; bỏ Phụ lục A
+  (các họ Holm lấy A6 làm trục). Bài còn 10 cách xây dựng, 270 lần huấn luyện; thứ hạng trung bình tính trên 6 biến
+  thể có ảnh sinh (A3 2,75; A0 3,59); xếp hạng Recall@0,5 bỏ BL: A3 đứng 1/3/2 trên 9.
+- Hình 2 chỉ còn A3 − A0 và A3 − A1 (§5.4ab); Hình 3 chỉ còn ảnh thật, A0, A3.
+- Bài vẫn giữ một câu công bố ở mục 4.3: giao thức khai báo trước một biến thể khác (mốc phủ là ảnh thật), biến thể
+  đó cho kết quả tương đương, kết quả có trong kho mã; TMU-PC được chọn hậu kiểm; tham số dò cho biến thể đó.
+- Không xoá dữ liệu, code hay nhật ký của A6; các họ Holm trong `scripts/paper_tables.py` giữ nguyên.

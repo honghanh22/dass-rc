@@ -106,16 +106,17 @@ fig.savefig(FIG / f'fig2_forest_{L}.png', bbox_inches='tight', pad_inches=0.03);
 C3 = {'A0': '#0072B2', 'A1': '#CC79A7', 'A6': '#D55E00'}
 b3 = pd.read_csv(f'{SNAP}/a3_axis_ci.csv')
 b3['o'] = b3.comparison.str.extract(r'vs (A\d)')[0]
+b3 = b3[b3.o.isin(['A0', 'A1'])]
 fig, axs = plt.subplots(1, 3, figsize=(7.2, 2.5), sharey=True)
 for k, ds in enumerate(['ISIC', 'RSNA', 'PCam']):
     ax = axs[k]; yt, yl = [], []
     for i, (m, ml) in enumerate(MOD):
-        for j, o in enumerate(['A0', 'A1', 'A6']):
+        for j, o in enumerate(['A0', 'A1']):
             r = b3[(b3.dataset == ds) & (b3.model == m) & (b3.o == o)].iloc[0]
-            y = -(i * 4 + j)
+            y = -(i * 3 + j)
             ax.plot([r.ci_low, r.ci_high], [y, y], color=C3[o], lw=1.4, solid_capstyle='round')
             ax.plot(r.delta, y, 'o', ms=4.2, color=C3[o], mec='white', mew=0.6, zorder=3)
-        yt.append(-(i * 4 + 1)); yl.append(ml)
+        yt.append(-(i * 3 + 0.5)); yl.append(ml)
     ax.axvline(0, color='#555', lw=0.8, ls=(0, (3, 2)))
     ax.set_title(T['forest_t'][k], fontsize=9, color=INK, fontweight='bold')
     ax.set_yticks(yt); ax.set_yticklabels(yl)
@@ -128,7 +129,7 @@ for k, ds in enumerate(['ISIC', 'RSNA', 'PCam']):
     ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _, nd=nd: dec(f'{v:+.{nd}f}') if abs(v) > 1e-12 else '0'))
     ax.tick_params(axis='x', labelsize=7.5)
 fig.supxlabel(T['forest3_x'], fontsize=8.5, y=0.16)
-hs = [plt.Line2D([], [], color=C3[o], marker='o', lw=1.4, ms=4.5, label=T['cmp3'][o]) for o in ['A0', 'A1', 'A6']]
+hs = [plt.Line2D([], [], color=C3[o], marker='o', lw=1.4, ms=4.5, label=T['cmp3'][o]) for o in ['A0', 'A1']]
 fig.legend(handles=hs, loc='lower center', ncol=3, frameon=False, fontsize=8, bbox_to_anchor=(0.5, -0.02))
 fig.tight_layout(rect=(0, 0.14, 1, 1))
 fig.savefig(FIG / f'fig2_forest_a3_{L}.png', bbox_inches='tight', pad_inches=0.03); plt.close(fig)
@@ -136,16 +137,16 @@ fig.savefig(FIG / f'fig2_forest_a3_{L}.png', bbox_inches='tight', pad_inches=0.0
 # ---------- Hình 3: phân bố margin theo ngũ phân vị ----------
 mb = pd.read_csv(f'{SNAP}/margin_bins.csv')
 pos = mb[mb['class'].isin(['malignant', 'positive'])]
-sets = [('real', T['real'], C['real']), ('A0_random', f"A0 {T['sel']}", C['A0']), ('A3_tmu_poolcov', f"A3 {T['sel']}", C['A3']), ('A6_dass_rc', f"A6 {T['sel']}", C['A6'])]
+sets = [('real', T['real'], C['real']), ('A0_random', f"A0 {T['sel']}", C['A0']), ('A3_tmu_poolcov', f"A3 {T['sel']}", C['A3'])]
 fig, axs = plt.subplots(1, 3, figsize=(7.2, 2.45), sharey=True)
-x = np.arange(5); bw = 0.21
+x = np.arange(5); bw = 0.27
 for k, ds in enumerate(['ISIC', 'RSNA', 'PCam']):
     ax = axs[k]
     for j, (sname, lab, col) in enumerate(sets):
         r = pos[(pos.dataset == ds) & (pos.set == sname)].iloc[0]
         v = [r[f'bin{i}'] for i in range(1, 6)]
         lbl = lab if sname == 'real' else f"{lab} ({T['tv']} {dec(f'{r.tv_to_real:.2f}')})"
-        ax.bar(x + (j - 1.5) * bw, v, bw - 0.03, color=col, label=lbl, zorder=2)
+        ax.bar(x + (j - 1) * bw, v, bw - 0.03, color=col, label=lbl, zorder=2)
     ax.set_title(T['forest_t'][k], fontsize=9, color=INK, fontweight='bold')
     ax.set_xticks(x); ax.set_xticklabels(['Q1', 'Q2', 'Q3', 'Q4', 'Q5'])
     ax.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0, decimals=0))

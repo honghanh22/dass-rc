@@ -15,10 +15,11 @@ SNAP = str(HERE.parent / 'results' / '2026-12-17_cdbdb5b')
 OUT = sys.argv[1] if len(sys.argv) > 1 else str(HERE / 'build' / 'TMU-PC_bai_bao_tieng_Viet.docx')
 (HERE / 'build').mkdir(exist_ok=True)
 s = pd.read_csv(f'{SNAP}/summary.csv'); s['m'] = s.method.str.split('_').str[0]
+s = s[s.m != 'A6'].copy()   # bài TMU-PC không báo cáo biến thể khai báo trước (người dùng quyết định 17/12/2026)
 assert s.groupby(['dataset', 'm']).size().eq(3).all()
 G = s.groupby(['dataset', 'm']).mean(numeric_only=True)
 DS = ['ISIC', 'RSNA', 'PCam']
-ORDER = ['B0', 'B2', 'BF', 'BL', 'A00', 'A0', 'A1', 'A2', 'A3', 'A4', 'A6']
+ORDER = ['B0', 'B2', 'BF', 'BL', 'A00', 'A0', 'A1', 'A2', 'A3', 'A4']
 f3 = lambda v: f'{v:.3f}'
 f1 = lambda v: f'{v*100:.1f}'
 
@@ -119,19 +120,19 @@ p = para([('Tóm tắt. ', True), (
     'GAN có điều kiện thường được dùng để bổ sung ảnh cho lớp thiểu số trong phân loại ảnh y tế, và nhiều nghiên cứu '
     'lọc hoặc chọn ảnh sinh trước khi huấn luyện. Chúng tôi nghiên cứu luật chọn TMU-PC, kết hợp tiện ích theo margin '
     'mục tiêu (TMU), ưu tiên ảnh sinh có margin điển hình theo bộ mã hoá, với số hạng độ phủ facility location đo trên '
-    'chính pool ảnh sinh đã lọc (PC), và so sánh nó trong điều kiện có kiểm soát với chọn ngẫu nhiên, với độ phủ ảnh '
-    'thật của tập train (DASS-RC), lặp mẫu, focal loss, logit adjustment và các biến thể ablation khác. Mười một cách xây dựng tập huấn luyện được đánh giá trên ba '
+    'chính pool ảnh sinh đã lọc (PC), và so sánh nó trong điều kiện có kiểm soát với chọn ngẫu nhiên từ cùng tập ứng viên, '
+    'với từng thành phần của nó, lặp mẫu, focal loss, logit adjustment và các biến thể ablation khác. Mười cách xây dựng tập huấn luyện được đánh giá trên ba '
     'bài toán nhị phân mất cân bằng (soi da ISIC 2016, X-quang ngực RSNA Pneumonia và tập con 6 : 1 của PatchCamelyon '
-    'mô bệnh học), với ba backbone (ResNet50, ConvNeXt-T, Swin-T) và ba seed (297 lần huấn luyện). Mọi biến thể có ảnh '
+    'mô bệnh học), với ba backbone (ResNet50, ConvNeXt-T, Swin-T) và ba seed (270 lần huấn luyện). Mọi biến thể có ảnh '
     'sinh dùng chung bộ sinh, pool ứng viên, bộ lọc gần trùng, cổng margin, bộ lấy mẫu và số bước cập nhật; chúng chỉ '
-    'khác nhau ở luật chọn. TMU-PC có thứ hạng trung bình tốt nhất trong bảy biến thể có ảnh sinh trên sáu chỉ số và '
-    'chín ô bộ dữ liệu × backbone (3,16, so với 3,66 của DASS-RC và 4,20 của chọn ngẫu nhiên), average precision (AP) '
-    'cao nhất trong mười một cách xây dựng trên ISIC 2016 (0,628). Tại ngưỡng mặc định 0,5, TMU-PC có độ nhạy cao hơn '
+    'khác nhau ở luật chọn. TMU-PC có thứ hạng trung bình tốt nhất trong sáu biến thể có ảnh sinh trên sáu chỉ số và '
+    'chín ô bộ dữ liệu × backbone (2,75, so với 3,59 của chọn ngẫu nhiên), average precision (AP) '
+    'cao nhất trong mười cách xây dựng trên ISIC 2016 (0,628). Tại ngưỡng mặc định 0,5, TMU-PC có độ nhạy cao hơn '
     'có ý nghĩa so với baseline mất cân bằng và focal loss ở 9 và 8 trong chín ô bộ dữ liệu × backbone, nhưng không '
-    'khác nhất quán với các baseline có cân bằng lớp (lặp mẫu và logit adjustment). Chênh lệch AP là nhỏ: không có so '
-    'sánh nào trong chín so sánh AP giữa TMU-PC và DASS-RC có ý nghĩa sau hiệu chỉnh Holm, và trên RSNA và PCam focal '
+    'khác nhất quán với các baseline có cân bằng lớp (lặp mẫu và logit adjustment). Chênh lệch AP là nhỏ: TMU-PC cao hơn chọn '
+    'ngẫu nhiên với khoảng tin cậy không chứa 0 chỉ trên PCam, và trên RSNA và PCam focal '
     'loss và logit adjustment đạt AP cao hơn TMU-PC 0,004–0,019. TMU-PC được xác '
-    'định là luật xếp hạng tốt nhất sau khi đã xem kết quả test; luật khai báo trước là DASS-RC. Vì vậy chúng tôi trình '
+    'định là luật xếp hạng tốt nhất sau khi đã xem kết quả test. Vì vậy chúng tôi trình '
     'bày TMU-PC như một ứng viên cần đánh giá xác nhận, chưa phải một cải tiến đã được chứng minh.', False)])
 para([('Từ khoá: ', True), ('dữ liệu tổng hợp, GAN, chọn lọc dữ liệu, đa dạng, mất cân bằng lớp, phân loại ảnh y tế',
                            False)], align=WD_ALIGN_PARAGRAPH.LEFT)
@@ -146,19 +147,19 @@ para('Các bộ dữ liệu phân loại ảnh y tế thường mất cân bằn
      'đồng với lớp đối lập [5–8]. Các nghiên cứu gần đây với ảnh sinh từ mô hình khuếch tán chọn tập con vừa đúng nhãn '
      'vừa đa dạng ngay trong tập ảnh sinh [19, 20].')
 para('Hai câu hỏi hiếm khi được tách riêng. Thứ nhất, bao nhiêu lợi ích đến từ việc lọc bỏ ảnh kém, và bao nhiêu đến '
-     'từ việc chọn trong số ảnh tốt còn lại? Thứ hai, tập ảnh sinh được chọn nên phủ các ảnh thật của tập train, hay '
-     'phủ sự đa dạng mà chính bộ sinh tạo ra? Chúng tôi trả lời hai câu hỏi này bằng một so sánh có kiểm soát, trong '
+     'từ việc chọn trong số ảnh tốt còn lại? Thứ hai, trải tập chọn trên sự đa dạng mà chính '
+     'bộ sinh tạo ra có giúp ích không? Chúng tôi trả lời hai câu hỏi này bằng một so sánh có kiểm soát, trong '
      'đó mọi biến thể có ảnh sinh dùng chung bộ sinh, pool ứng viên, bộ lọc, ngân sách, bộ lấy mẫu và lịch tối ưu.')
 para('Chúng tôi tập trung vào TMU-PC, một luật chọn kết hợp tiện ích theo margin mục tiêu (TMU), ưu tiên ảnh có margin '
      'điển hình thay vì cực trị, với số hạng độ phủ facility location có tập mốc là chính pool ảnh sinh đã lọc. Chúng '
-     'tôi so sánh nó với cùng tiện ích kết hợp độ phủ ảnh thật (DASS-RC, luật được khai báo trước trong giao thức), với '
-     'chọn ngẫu nhiên từ cùng tập ứng viên và với các biến thể ablation khác. Đóng góp của bài báo gồm:')
-bullet('Một benchmark có kiểm soát gồm mười một cách xây dựng tập huấn luyện trên ba bài toán ảnh y tế mất cân bằng, ba '
+     'tôi so sánh nó với chọn ngẫu nhiên từ cùng tập ứng viên, với từng thành phần riêng của nó và với các biến thể '
+     'ablation khác. Đóng góp của bài báo gồm:')
+bullet('Một benchmark có kiểm soát gồm mười cách xây dựng tập huấn luyện trên ba bài toán ảnh y tế mất cân bằng, ba '
        'backbone và ba seed, với chỉ số chính khai báo trước, kiểm định paired bootstrap hiệu chỉnh Holm và lấy mẫu '
        'lại theo cụm (lam kính) cho mô bệnh học.')
-bullet('TMU-PC, luật chọn có thứ hạng trung bình tốt nhất trên các chỉ số trong bảy biến thể có ảnh sinh, kèm theo '
-       'trình bày minh bạch rằng luật này được xác định sau khi đã xem kết quả test và ưu thế của nó không có ý nghĩa '
-       'thống kê.')
+bullet('TMU-PC, luật chọn có thứ hạng trung bình tốt nhất trên các chỉ số trong sáu biến thể có ảnh sinh, kèm theo '
+       'trình bày minh bạch rằng luật này được xác định sau khi đã xem kết quả test và ưu thế của nó so với chọn ngẫu '
+       'nhiên là nhỏ.')
 bullet('Một cách tách tác dụng của ảnh sinh thành phần lọc và phần chọn, một chẩn đoán phân bố margin, và một phân '
        'tích cho thấy chênh lệch độ nhạy ở ngưỡng 0,5 phần lớn phản ánh sự dịch ngưỡng.')
 
@@ -220,14 +221,14 @@ para([('Độ phủ ảnh thật (RDC). ', True), (
 eq('C(U) = (1/N_c) Σ_x [ max_{q∈U} κ(x, q) + λ log(1 + Σ_{q∈U} κ(x, q)) ],  λ = 0,01,')
 para('với x chạy trên các ảnh thật lớp c của tập train. Số hạng facility location thưởng cho việc mỗi ảnh thật có ít '
      'nhất một ảnh chọn ở gần; số hạng logarit định hướng việc chọn khi số hạng đầu đã bão hoà.')
-para([('DASS-RC và TMU-PC. ', True), ('Cả hai luật tối đa hoá', False)])
+para([('TMU-PC. ', True), ('Luật này tối đa hoá', False)])
 eq('F(U) = (α/K) Σ_{q∈U} T(q) + (1 − α) C(U)')
-para('bằng lazy greedy chính xác với ngân sách K_c; F là tổng các hàm submodular đơn điệu. Ở DASS-RC, tập mốc của độ '
-     'phủ là ảnh thật lớp c của tập train như trên. Ở TMU-PC, tập mốc là chính tập ứng viên ảnh sinh đã lọc ℰ_c: mỗi '
+para('bằng lazy greedy chính xác với ngân sách K_c; F là tổng các hàm submodular đơn điệu. Ở TMU-PC, tập mốc của độ '
+     'phủ là chính tập ứng viên ảnh sinh đã lọc ℰ_c thay vì ảnh thật: mỗi '
      'ứng viên x ∈ ℰ_c có trọng số 1/|ℰ_c|, mỗi ứng viên tự phủ chính nó (κ = 1), và độ rộng kernel h vẫn tính từ ảnh '
-     'thật. Như vậy TMU-PC trải tập chọn trên sự đa dạng mà bộ sinh tạo ra, còn DASS-RC neo tập chọn vào dữ liệu thật. '
-     'Hai luật dùng chung mọi thành phần và siêu tham số khác. Các siêu tham số (η, μ, σ, α) được dò tuần tự trên tập '
-     'val cho DASS-RC với ConvNeXt-T và một seed, rồi khoá cho từng bộ dữ liệu (Bảng 2) và dùng nguyên cho TMU-PC và '
+     'thật. Như vậy TMU-PC trải tập chọn trên sự đa dạng mà bộ sinh tạo ra. Độ phủ ảnh thật C(U) ở trên được dùng cho các '
+     'biến thể ablation A2 và A4. Các siêu tham số (η, μ, σ, α) được dò tuần tự trên tập '
+     'val với ConvNeXt-T và một seed cho biến thể được chỉ định trong giao thức nghiên cứu (xem mục 4.3), rồi khoá cho từng bộ dữ liệu (Bảng 2) và dùng nguyên cho TMU-PC và '
      'các biến thể ablation khác.')
 table('Các cách xây dựng tập huấn luyện. Mọi biến thể A dùng cùng tập ứng viên đã lọc ℰ_c (trừ A00) và cùng ngân sách '
       'K_c = N_c mỗi lớp.', ['Mã', 'Cách xây dựng', 'Vai trò'],
@@ -238,9 +239,8 @@ table('Các cách xây dựng tập huấn luyện. Mọi biến thể A dùng c
        ['A0', 'Ngẫu nhiên từ ℰ_c', 'mốc chọn ngẫu nhiên'],
        ['A1', 'Top-K theo TMU', 'ablation: bỏ độ phủ'], ['A2', 'Chỉ RDC (α = 0)', 'ablation: bỏ TMU'],
        ['A3', 'TMU-PC: TMU + độ phủ pool ảnh sinh ℰ_c', 'trọng tâm của bài (xác định hậu kiểm)'],
-       ['A4', 'Margin lớn nhất + RDC', 'ablation: margin mục tiêu'],
-       ['A6', 'DASS-RC: TMU + độ phủ ảnh thật', 'luật khai báo trước']], [1.3, 8.4, 5.9], hl_rows={8})
-table('Siêu tham số đã khoá, dò cho DASS-RC trên tập val và dùng chung cho mọi biến thể A.', ['Bộ dữ liệu', 'η', 'μ (phân vị)', 'σ', 'α'],
+       ['A4', 'Margin lớn nhất + RDC', 'ablation: margin mục tiêu']], [1.3, 8.4, 5.9], hl_rows={8})
+table('Siêu tham số đã khoá, dò trên tập val và dùng chung cho mọi biến thể A.', ['Bộ dữ liệu', 'η', 'μ (phân vị)', 'σ', 'α'],
       [['ISIC 2016', '2', '50', '2', '0,25'], ['RSNA', '0,5', '50', '1', '0,5'], ['PCam', '0,5', '75', '1', '0,5']],
       [3.0, 2.0, 3.0, 2.0, 2.0])
 
@@ -292,14 +292,15 @@ para('Chỉ số chính khai báo trước là AP của lớp dương trên tậ
      'cáo thêm diện tích dưới đường ROC (AUROC) và, tại ngưỡng mặc định 0,5, độ nhạy (recall), độ đặc hiệu, F1, độ '
      'chính xác cân bằng và hệ số tương quan Matthews (MCC). Chênh lệch AP được kiểm định bằng paired bootstrap phân '
      'tầng theo lớp (2.000 lần lấy mẫu) trên dự đoán trung bình 3 seed, riêng cho từng bộ dữ liệu × backbone, với hiệu '
-     'chỉnh Holm trong ba họ khai báo trước: câu hỏi nghiên cứu (A6 so với A1, A3, A4), baseline (A6 so với A0, B0, B2, '
-     'BF, BL) và một họ hậu kiểm có A00. Một họ hậu kiểm khác so sánh TMU-PC với B0, B2, BF và BL tại ngưỡng 0,5 (độ '
+     'chỉnh Holm trong từng họ; A0 được so với A00 trong một họ hậu kiểm. Với TMU-PC, chúng tôi báo cáo khoảng tin cậy '
+     '95 % mô tả của ΔAP so với A0 và A1 (không hiệu chỉnh đa so sánh) và một họ so sánh TMU-PC với B0, B2, BF và BL tại ngưỡng 0,5 (độ '
      'nhạy, F1, MCC; hiệu của trung bình 3 seed, Holm trên 12 so sánh mỗi ô). Với PCam, chúng tôi lấy mẫu lại thêm theo lam kính.')
 para([('Phần khai báo trước và phần hậu kiểm. ', True), (
-    'Giao thức nghiên cứu, khai báo trước khi dự đoán tập test, xác định DASS-RC (A6) là luật được nghiên cứu và '
-    'TMU-PC (A3) là một biến thể ablation. TMU-PC được trình bày làm trọng tâm của bài này vì có thứ hạng trung bình '
-    'tốt nhất trên các chỉ số ở tập test (mục 5.1); lựa chọn này là hậu kiểm. Không siêu tham số nào được dò lại cho '
-    'TMU-PC. So sánh suy luận khai báo trước duy nhất liên quan tới TMU-PC là A6 với A3; so sánh TMU-PC với các '
+    'Giao thức nghiên cứu, khai báo trước khi dự đoán tập test, chỉ định một biến thể khác, dùng ảnh thật của tập '
+    'train làm mốc độ phủ, là luật được nghiên cứu, và TMU-PC (A3) là một biến thể ablation; biến thể đó cho kết quả '
+    'tương đương (không ô nào trong chín ô có chênh lệch AP có ý nghĩa so với TMU-PC) và kết quả của nó có trong kho '
+    'mã nguồn. TMU-PC được trình bày làm trọng tâm của bài này vì có thứ hạng trung bình tốt nhất trên các chỉ số ở '
+    'tập test; lựa chọn này là hậu kiểm. Không siêu tham số nào được dò lại cho TMU-PC. So sánh TMU-PC với các '
     'baseline cân bằng lớp tại ngưỡng 0,5 được ghi vào giao thức sau khi đã thấy kết quả và trước khi tính. Bảng thứ hạng trung bình, báo cáo tại ngưỡng 0,5 và phân tích ở cùng độ đặc '
     'hiệu mang tính mô tả hoặc khám phá.', False)])
 
@@ -311,7 +312,7 @@ MET = [('ap_mean', 'AP'), ('roc_auc_mean', 'AUROC'), ('sensitivity_t05_mean', '�
 sa = s[s.m.str.startswith('A')]
 rk = {lab: sa.groupby(['dataset', 'model'])[col].rank(ascending=False).groupby(sa.m).mean() for col, lab in MET}
 rk = pd.DataFrame(rk); rk['TB'] = rk.mean(axis=1); rk = rk.sort_values('TB')
-NAMES = {'A3': 'A3 TMU-PC', 'A6': 'A6 DASS-RC', 'A0': 'A0 ngẫu nhiên', 'A00': 'A00 pool thô', 'A1': 'A1 chỉ TMU',
+NAMES = {'A3': 'A3 TMU-PC', 'A0': 'A0 ngẫu nhiên', 'A00': 'A00 pool thô', 'A1': 'A1 chỉ TMU',
          'A2': 'A2 chỉ RDC', 'A4': 'A4 margin lớn nhất + RDC'}
 rows = []; bold = set(); hl = set()
 for i, m in enumerate(rk.index):
@@ -319,13 +320,13 @@ for i, m in enumerate(rk.index):
     if m == 'A3': hl.add(i)
 for j, c in enumerate(rk.columns):
     bold.add((list(rk.index).index(rk[c].idxmin()), j + 1))
-table('Thứ hạng trung bình của bảy biến thể có ảnh sinh trên chín ô bộ dữ liệu × backbone (1 = tốt nhất; các chỉ '
+table('Thứ hạng trung bình của sáu biến thể có ảnh sinh trên chín ô bộ dữ liệu × backbone (1 = tốt nhất; các chỉ '
       'số phụ thuộc ngưỡng tính tại 0,5). Mô tả; tính sau khi đã có kết quả test.',
       ['Biến thể'] + list(rk.columns), rows, [3.8, 1.6, 1.7, 1.7, 1.6, 1.6, 1.6, 1.6], bold=bold, hl_rows=hl)
-para('Trên sáu chỉ số và chín ô, TMU-PC có thứ hạng trung bình tốt nhất (Bảng 5): đứng đầu về AUROC, F1, độ chính xác '
-     'cân bằng và MCC, thứ hai về độ nhạy và thứ ba về AP. DASS-RC đứng thứ hai tổng thể, chọn ngẫu nhiên từ pool đã '
-     'lọc (A0) thứ sáu; chọn ngẫu nhiên từ pool chưa lọc (A00) đứng cuối ở mọi chỉ số. Khoảng cách thứ hạng trung bình '
-     'giữa biến thể thứ hai và thứ sáu chỉ là 0,54, nên thứ tự giữa các biến thể đã lọc không phải bằng chứng vững '
+para('Trên sáu chỉ số và chín ô, TMU-PC có thứ hạng trung bình tốt nhất (Bảng 5): đứng đầu về F1, độ chính xác '
+     'cân bằng và MCC, đồng hạng nhất về AUROC, thứ hai về độ nhạy và AP. Chọn ngẫu nhiên từ pool đã '
+     'lọc (A0) đứng thứ năm; chọn ngẫu nhiên từ pool chưa lọc (A00) đứng cuối tổng thể. Khoảng cách thứ hạng trung bình '
+     'giữa biến thể thứ hai và thứ năm chỉ là 0,39, nên thứ tự giữa các biến thể đã lọc không phải bằng chứng vững '
      'chắc về ưu thế.')
 rows = []; bold = set(); hl = set()
 best = {ds: G.loc[ds].ap_mean.idxmax() for ds in DS}; besta = {ds: G.loc[ds].roc_auc_mean.idxmax() for ds in DS}
@@ -340,21 +341,18 @@ for i, m in enumerate(ORDER):
 table('AP và AUROC trên tập test, trung bình 3 backbone × 3 seed. In đậm: giá trị tốt nhất mỗi cột.',
       ['Mã', 'ISIC AP', 'ISIC AUROC', 'RSNA AP', 'RSNA AUROC', 'PCam AP', 'PCam AUROC'], rows,
       [1.4, 2.4, 2.4, 2.4, 2.4, 2.4, 2.4], bold=bold, hl_rows=hl)
-para('Trên ISIC, TMU-PC đạt AP và AUROC cao nhất trong mọi cách xây dựng (0,628 và 0,826, so với 0,612 và 0,820 của '
-     'DASS-RC, 0,615 và 0,822 của A0, 0,594 và 0,815 của B0; Bảng 6). Trên RSNA và PCam, chênh lệch nhỏ: trên RSNA, '
+para('Trên ISIC, TMU-PC đạt AP và AUROC cao nhất trong mọi cách xây dựng (0,628 và 0,826, so với '
+     '0,615 và 0,822 của A0, 0,594 và 0,815 của B0; Bảng 6). Trên RSNA và PCam, chênh lệch nhỏ: trên RSNA, '
      'logit adjustment có AP cao nhất (0,454; focal loss 0,450, B0 0,449, TMU-PC 0,435), và trên PCam focal loss có AP '
      'cao nhất (0,887), TMU-PC (0,883) thấp hơn 0,004. Trên ISIC, mọi baseline cân bằng lớp đều có AP thấp hơn B0 '
      '(0,564–0,583). Để tham khảo, AP cao nhất trên bảng xếp '
      'hạng chính thức ISIC 2016 là 0,640 [13]; các mô hình của chúng tôi được huấn luyện trên 766 ảnh và không dùng '
      'augmentation.')
 figure(str(FIG / 'fig2_forest_a3_vi.png'), 16, 'Chênh lệch AP trên tập test giữa TMU-PC (A3) và chọn ngẫu nhiên (A0), '
-       'chỉ TMU (A1) và DASS-RC (A6), theo từng bộ dữ liệu và backbone (paired bootstrap 2.000 lần, CI 95 %, dự đoán '
+       'chỉ TMU (A1), theo từng bộ dữ liệu và backbone (paired bootstrap 2.000 lần, CI 95 %, dự đoán '
        'trung bình 3 seed). Giá trị dương nghiêng về TMU-PC. Khoảng tin cậy mô tả, tính hậu kiểm, không hiệu chỉnh đa '
-       'so sánh; khoảng A3 − A6 là đối xứng của kiểm định A6 so với A3 đã khai báo trước.')
-para('TMU-PC vượt DASS-RC về AP ở cả ba ô ISIC (0,006, 0,015 và 0,022 với ResNet50, ConvNeXt-T và Swin-T), nhưng không '
-     'chênh lệch nào có ý nghĩa (p_Holm nhỏ nhất = 0,26; Bảng 9 ở Phụ lục A, Hình 2). Trên RSNA và PCam, dấu của hiệu A6 − A3 '
-     'thay đổi theo backbone, độ lớn tối đa 0,006; so sánh duy nhất có ý nghĩa giữa hai luật trên mọi chỉ số là AUROC '
-     'của DASS-RC cao hơn trên PCam với ConvNeXt-T (+0,002, p_Holm = 0,039). Lọc ảnh quan trọng hơn việc chọn giữa các '
+       'so sánh.')
+para('Lọc ảnh quan trọng hơn việc chọn giữa các '
      'biến thể đã lọc: A0 vượt A00 có ý nghĩa trên ISIC với ConvNeXt-T, và A00 đứng cuối ở mọi chỉ số. Theo các khoảng tin cậy mô tả '
      'ở Hình 2, TMU-PC cao hơn chọn ngẫu nhiên trên PCam với cả ba backbone (+0,005 đến +0,010, khoảng không chứa 0), '
      'nhưng không như vậy trên ISIC và RSNA; so với chỉ TMU, khoảng tin cậy loại 0 một lần theo mỗi chiều (ISIC, '
@@ -370,14 +368,12 @@ for i, m in enumerate(ORDER):
 table('Độ nhạy / độ đặc hiệu (%) tại ngưỡng 0,5, trung bình theo backbone và seed (khám phá). †BL được báo cáo nhưng không xếp hạng vì dự đoán bằng logit chưa điều chỉnh.',
       ['Mã', 'ISIC', 'RSNA', 'PCam'], rows, [1.6, 4.0, 4.0, 4.0], hl_rows=hl)
 para('Tại ngưỡng 0,5 (Bảng 7), mọi biến thể có ảnh sinh đều tăng độ nhạy so với B0 nhưng giảm độ đặc hiệu. Không tính BL (dự đoán bằng logit chưa điều chỉnh nên điểm làm việc tại 0,5 không so sánh được), TMU-PC xếp '
-     'thứ 1, 3 và 3 trong mười cách xây dựng về độ nhạy trên ISIC, RSNA và PCam (57,2 %, 63,7 % và 84,0 %, so với '
-     '54,8 %, 59,5 % và 84,6 % của DASS-RC và 39,1 %, 24,8 % và 77,4 % của B0); độ đặc hiệu thấp hơn DASS-RC 1,8 và '
-     '0,8 điểm trên ISIC và RSNA, cao hơn 0,3 điểm trên PCam. Để tách khả năng phân biệt khỏi việc dịch ngưỡng, chúng '
+     'thứ 1, 3 và 2 trong chín cách xây dựng về độ nhạy trên ISIC, RSNA và PCam (57,2 %, 63,7 % và 84,0 %, so với '
+     '51,6 %, 62,9 % và 82,3 % của A0 và 39,1 %, 24,8 % và 77,4 % của B0); độ đặc hiệu thấp hơn A0 2,4 điểm '
+     'trên ISIC và bằng A0 trên RSNA và PCam (chênh không quá 0,1 điểm). Để tách khả năng phân biệt khỏi việc dịch ngưỡng, chúng '
      'tôi khoá ngưỡng trên tập val sao cho độ đặc hiệu đạt 90 % rồi áp lên tập test một lần. Theo cách này, chênh lệch '
      'độ nhạy chỉ còn vài điểm: TMU-PC so với A0 là +2,4, −0,2 và +0,9 điểm trên ISIC, RSNA và PCam (50,5, 56,1 và '
-     '91,2 %), và TMU-PC so với DASS-RC là +1,2, +1,7 và −0,1 điểm. Các so sánh này không thuộc các họ được kiểm định. '
-     'Với DASS-RC, 5 trong 72 so sánh hiệu chỉnh Holm với A0, A00 và B0 có ý nghĩa (bốn nghiêng về A6 trên PCam, một '
-     'nghiêng về B0 trên ISIC), và không so sánh nào với A0 còn ý nghĩa khi lấy mẫu lại theo lam kính.')
+     '91,2 %). Các so sánh này không thuộc các họ được kiểm định.')
 H('5.3  TMU-PC so với các baseline cân bằng lớp tại ngưỡng mặc định', 2)
 T = pd.read_csv(f'{SNAP}/a3_t05_bootstrap.csv')
 T = T[(T.dataset != 'PCam') | (T.bootstrap == 'wsi')]
@@ -410,13 +406,13 @@ figure(str(FIG / 'fig3_margin_vi.png'), 16, 'Phân bố margin E_d của ảnh s
        'phân bố thật.')
 para('Chúng tôi chia margin E_d của ảnh thật lớp dương thành năm ngũ phân vị và đo cách mỗi tập chọn phân bố trên các '
      'bin này (Hình 3). Cổng loại hoàn toàn đuôi margin thấp, dù 14–36 % ảnh thật có margin âm, và TMU cắt thêm cả hai '
-     'đuôi. Vì vậy cả hai luật dựa trên TMU đều xa phân bố margin thật hơn chọn ngẫu nhiên từ cùng tập ứng viên: khoảng '
-     'cách tổng biến phân của lớp dương là 0,405, 0,556 và 0,232 với TMU-PC trên ISIC, RSNA và PCam, so với 0,432, '
-     '0,577 và 0,238 của DASS-RC và 0,351, 0,130 và 0,228 của A0.')
-para('TMU-PC và DASS-RC chọn chung 86–95 % ảnh; chúng chỉ khác ở 5–14 % ảnh do số hạng độ phủ quyết định. Phủ pool '
+     'đuôi. Vì vậy TMU-PC xa phân bố margin thật hơn chọn ngẫu nhiên từ cùng tập ứng viên: khoảng '
+     'cách tổng biến phân của lớp dương là 0,405, 0,556 và 0,232 với TMU-PC trên ISIC, RSNA và PCam, so với '
+     '0,351, 0,130 và 0,228 của A0.')
+para('Phủ pool '
      'ảnh sinh thay vì ảnh thật ưu tiên ứng viên ở vùng mà ảnh thật phủ thưa, tức thêm những ảnh mới so với tập train. '
-     'Điều này phù hợp với việc TMU-PC khác DASS-RC nhiều nhất trên ISIC, nơi lớp dương chỉ có 148 ảnh thật làm mốc độ '
-     'phủ, và ít nhất trên PCam, nơi có 3.002 ảnh. Tuy vậy, nó không khôi phục phân bố margin, vốn do cổng và TMU quyết '
+     'Điều này phù hợp với việc ưu thế của TMU-PC lớn nhất trên ISIC, nơi lớp dương chỉ có 148 ảnh thật làm mốc độ '
+     'phủ. Tuy vậy, nó không khôi phục phân bố margin, vốn do cổng và TMU quyết '
      'định là chính.')
 
 # ---------------- 7 ----------------
@@ -431,9 +427,9 @@ para('Đo độ phủ trên pool ảnh sinh thay vì trên ảnh thật cho th�
      'nhỏ, không có ý nghĩa trên RSNA và PCam, nơi ảnh thật dồi dào. Có thể cần một bộ chấm đúng nhãn mạnh hơn để độ '
      'phủ trong tập ảnh sinh mang lại lợi ích ổn định.')
 para('Nghiên cứu có một số giới hạn. (i) TMU-PC được xác định là luật xếp hạng tốt nhất sau khi đã xem kết quả test; '
-     'luật khai báo trước là DASS-RC, và không chênh lệch AP nào giữa hai luật có ý nghĩa. Cần một nghiên cứu xác nhận '
+     'giao thức đã khai báo trước một biến thể khác (mục 4.3). Cần một nghiên cứu xác nhận '
      'khai báo trước TMU-PC, trên dữ liệu chưa xem kết quả test, trước khi có thể khuyến nghị TMU-PC. (ii) Siêu tham số '
-     'được dò cho DASS-RC trên một backbone và một seed rồi dùng lại cho TMU-PC, có thể chưa tối ưu cho nó. (iii) A0 và '
+     'được dò cho biến thể khai báo trước trên một backbone và một seed rồi dùng lại cho TMU-PC, có thể chưa tối ưu cho nó. (iii) A0 và '
      'A00 chỉ dùng một lần rút ngẫu nhiên. (iv) Cùng một bộ mã hoá E_d được dùng để chọn snapshot GAN, cho cổng và cho '
      'các luật chọn. (v) Mỗi bộ dữ liệu dùng một bộ sinh và một pool; rò rỉ lớp trong GAN có điều kiện làm tỉ lệ qua '
      'cổng của ảnh dương thấp hơn ảnh thật 11–25 điểm. (vi) Với số bước cập nhật cố định và bộ lấy mẫu lớp × nguồn, '
@@ -445,9 +441,9 @@ para('Nghiên cứu có một số giới hạn. (i) TMU-PC được xác địn
 # ---------------- 8 ----------------
 H('8  Kết luận', 1)
 para('Trong một so sánh có kiểm soát trên ba bài toán ảnh y tế mất cân bằng, chọn ảnh sinh từ GAN theo margin mục tiêu '
-     'kết hợp độ phủ pool ảnh sinh đã lọc (TMU-PC) đạt thứ hạng tổng thể tốt nhất trong bảy biến thể có ảnh sinh và AP '
-     'cao nhất trên ISIC 2016, bộ dữ liệu có ít ảnh thật lớp dương nhất. Ưu thế của nó so với độ phủ ảnh thật và so với '
-     'chọn ngẫu nhiên là nhỏ và không có ý nghĩa thống kê, và nó được xác định sau khi đã xem kết quả test. Tại ngưỡng '
+     'kết hợp độ phủ pool ảnh sinh đã lọc (TMU-PC) đạt thứ hạng tổng thể tốt nhất trong sáu biến thể có ảnh sinh và AP '
+     'cao nhất trên ISIC 2016, bộ dữ liệu có ít ảnh thật lớp dương nhất. Ưu thế của nó so với '
+     'chọn ngẫu nhiên là nhỏ và chỉ có khoảng tin cậy không chứa 0 trên PCam, và nó được xác định sau khi đã xem kết quả test. Tại ngưỡng '
      'mặc định, nó vượt baseline mất cân bằng và focal loss nhưng không vượt lặp mẫu hay logit adjustment, nên ưu thế '
      'ở đó phản ánh việc cân bằng lớp. Việc lọc '
      'pool quan trọng hơn việc chọn luật, và mức tăng độ nhạy tại ngưỡng mặc định chủ yếu phản ánh sự dịch ngưỡng. '
@@ -457,16 +453,6 @@ para([('Dữ liệu và mã nguồn. ', True), ('[Cần bổ sung: địa chỉ 
       'bài.]', False)], italic=False)
 
 # ---------------- tài liệu ----------------
-H('Phụ lục A  Các họ kiểm định khai báo trước', 1)
-para('Các họ Holm khai báo trước trong protocol đặt DASS-RC (A6), luật khai báo trước, ở vế trái của mọi so sánh. Chúng được báo cáo ở đây cho đầy đủ (Bảng 9); so sánh liên quan đến TMU-PC là A6 so với A3.')
-table('Kiểm định paired bootstrap AP có hiệu chỉnh Holm (theo ảnh; 9 ô bộ dữ liệu × backbone).',
-      ['Họ', 'Số so sánh', 'Có ý nghĩa (p_Holm < 0,05)'],
-      [['Câu hỏi nghiên cứu: A6 so với A1, A3, A4', '27', '0 (p_Holm nhỏ nhất = 0,26)'],
-       ['Baseline: A6 so với A0, B0, B2, BF, BL', '45', '7: A6 < B0, BF, BL (RSNA, ResNet50); A6 > A0, A6 > B2 '
-        '(PCam, ResNet50); A6 > A0, A6 < BF (PCam, ConvNeXt-T)'],
-       ['Hậu kiểm: A6 so với A00, A0 so với A00', '18', '2: A0 > A00 (ISIC, ConvNeXt-T); A6 > A00 (PCam, Swin-T)']],
-      [5.5, 2.4, 8.2])
-
 H('Tài liệu tham khảo', 1)
 refs = [
     'Karras, T., Aittala, M., Hellsten, J., Laine, S., Lehtinen, J., Aila, T.: Training generative adversarial '

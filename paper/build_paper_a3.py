@@ -15,10 +15,11 @@ SNAP = str(HERE.parent / 'results' / '2026-12-17_cdbdb5b')
 OUT = sys.argv[1] if len(sys.argv) > 1 else str(HERE / 'build' / 'TMU-PC_conference_paper.docx')
 (HERE / 'build').mkdir(exist_ok=True)
 s = pd.read_csv(f'{SNAP}/summary.csv'); s['m'] = s.method.str.split('_').str[0]
+s = s[s.m != 'A6'].copy()   # bài TMU-PC không báo cáo biến thể khai báo trước (người dùng quyết định 17/12/2026)
 assert s.groupby(['dataset', 'm']).size().eq(3).all()
 G = s.groupby(['dataset', 'm']).mean(numeric_only=True)
 DS = ['ISIC', 'RSNA', 'PCam']
-ORDER = ['B0', 'B2', 'BF', 'BL', 'A00', 'A0', 'A1', 'A2', 'A3', 'A4', 'A6']
+ORDER = ['B0', 'B2', 'BF', 'BL', 'A00', 'A0', 'A1', 'A2', 'A3', 'A4']
 f3 = lambda v: f'{v:.3f}'
 f1 = lambda v: f'{v*100:.1f}'
 
@@ -93,20 +94,19 @@ p = para([('Abstract. ', True), (
     'image classification, and several works filter or select the generated images before training. We study a '
     'selection rule, TMU-PC, that combines a target-margin utility (TMU), favouring synthetic images of typical '
     'encoder margin, with a facility-location coverage term measured over the filtered synthetic pool itself (PC), '
-    'and compare it under controlled conditions with random selection, coverage of the real training images '
-    '(DASS-RC), random oversampling, focal loss, logit adjustment and further ablations. Eleven training-set constructions are evaluated on three imbalanced binary '
+    'and compare it under controlled conditions with random selection from the same candidates, its own components, '
+    'random oversampling, focal loss, logit adjustment and further ablations. Ten training-set constructions are evaluated on three imbalanced binary '
     'tasks (ISIC 2016 dermoscopy, RSNA Pneumonia chest radiographs and a 6:1 subset of PatchCamelyon histopathology) '
-    'with three backbones (ResNet50, ConvNeXt-T, Swin-T) and three seeds each (297 training runs). All synthetic-image '
+    'with three backbones (ResNet50, ConvNeXt-T, Swin-T) and three seeds each (270 training runs). All synthetic-image '
     'variants share the generator, candidate pool, near-copy filter, margin gate, sampler and number of updates, and '
-    'differ only in the selection rule. TMU-PC obtained the best mean rank among the seven synthetic-image variants '
-    'over six metrics and nine dataset × backbone cells (3.16, versus 3.66 for DASS-RC and 4.20 for random selection), '
-    'and the highest average precision (AP) of all eleven constructions on ISIC 2016 (0.628). At the default 0.5 '
+    'differ only in the selection rule. TMU-PC obtained the best mean rank among the six synthetic-image variants '
+    'over six metrics and nine dataset × backbone cells (2.75, versus 3.59 for random selection), '
+    'and the highest average precision (AP) of all ten constructions on ISIC 2016 (0.628). At the default 0.5 '
     'threshold it achieved significantly higher recall than the imbalanced baseline and focal loss in 9 and 8 of nine '
     'dataset × backbone cells, but did not differ consistently from the class-balanced baselines (oversampling and '
-    'logit adjustment). The differences in AP were small: none of the nine AP comparisons between TMU-PC and DASS-RC '
-    'was significant after Holm correction, and on RSNA and PCam focal loss and logit adjustment reached 0.004–0.019 '
-    'higher AP than TMU-PC. TMU-PC was identified as the best-ranked rule after the test results were '
-    'seen; the pre-specified rule was DASS-RC. We therefore report TMU-PC as a candidate for confirmatory '
+    'logit adjustment). The differences in AP were small: TMU-PC exceeded random selection with intervals excluding zero only on PCam, '
+    'and on RSNA and PCam focal loss and logit adjustment reached 0.004–0.019 higher AP than TMU-PC. TMU-PC was '
+    'identified as the best-ranked rule after the test results were seen. We therefore report TMU-PC as a candidate for confirmatory '
     'evaluation rather than as an established improvement.', False)])
 para([('Keywords: ', True), ('synthetic data, GAN, data selection, diversity, class imbalance, medical image '
                              'classification', False)], align=WD_ALIGN_PARAGRAPH.LEFT)
@@ -121,21 +121,20 @@ para('Medical image classification datasets are frequently imbalanced: positive 
      'learning or similarity to the opposite class [5–8]. Recent work on diffusion-generated data selects subsets '
      'that are both label-correct and diverse within the synthetic set [19, 20].')
 para('Two questions are rarely separated in this literature. First, how much of the benefit comes from filtering out '
-     'poor images, and how much from choosing among the remaining good ones? Second, should a selected synthetic set '
-     'cover the real training images, or the variety that the generator itself produces? We address these questions '
+     'poor images, and how much from choosing among the remaining good ones? Second, does it help to spread the selection over '
+     'the variety that the generator itself produces? We address these questions '
      'with a controlled comparison in which all synthetic-image variants share the generator, candidate pool, '
      'filters, budget, sampler and optimisation schedule.')
 para('We focus on TMU-PC, a selection rule that combines a target-margin utility (TMU), which favours images of '
      'typical rather than extreme encoder margin, with a facility-location coverage term whose reference set is the '
-     'filtered synthetic pool. We compare it with the same utility combined with coverage of the real training '
-     'images (DASS-RC, the rule pre-specified in our protocol), with random selection from the same candidates and '
-     'with further ablations. Our contributions are:')
-bullet('A controlled benchmark of eleven training-set constructions on three imbalanced medical imaging tasks, three '
+     'filtered synthetic pool. We compare it with random selection from the same candidates, with each of its '
+     'components alone and with further ablations. Our contributions are:')
+bullet('A controlled benchmark of ten training-set constructions on three imbalanced medical imaging tasks, three '
        'backbones and three seeds, with a pre-specified primary metric, Holm-corrected paired bootstrap tests and '
        'cluster-level (whole-slide) resampling for histopathology.')
-bullet('TMU-PC, a selection rule with the best mean rank across metrics among seven synthetic-image variants, '
+bullet('TMU-PC, a selection rule with the best mean rank across metrics among six synthetic-image variants, '
        'together with a transparent account that this rule was identified after the test results were seen and '
-       'that its advantage over the alternatives was not statistically significant.')
+       'that its advantage over random selection was small.')
 bullet('A decomposition of the effect of synthetic data into filtering and selection, a margin-distribution '
        'diagnostic, and an analysis showing that recall differences at the 0.5 threshold largely reflect threshold '
        'shifts.')
@@ -202,15 +201,14 @@ eq('C(U) = (1/N_c) Σ_x [ max_{q∈U} κ(x, q) + λ log(1 + Σ_{q∈U} κ(x, q))
 para('where x ranges over the real training images of class c. The facility-location term rewards having at least '
      'one selected image near every real image; the logarithmic term guides selection after the first term '
      'saturates.')
-para([('DASS-RC and TMU-PC. ', True), ('Both rules maximise', False)])
+para([('TMU-PC. ', True), ('The rule maximises', False)])
 eq('F(U) = (α/K) Σ_{q∈U} T(q) + (1 − α) C(U)')
-para('with exact lazy greedy under the budget K_c; F is a sum of monotone submodular functions. In DASS-RC the coverage '
-     'reference set is the real training images of class c, as above. In TMU-PC the reference set is the filtered '
-     'synthetic candidate set ℰ_c itself: each candidate x ∈ ℰ_c receives weight 1/|ℰ_c|, a candidate covers itself '
+para('with exact lazy greedy under the budget K_c; F is a sum of monotone submodular functions. In TMU-PC the coverage '
+     'reference set is the filtered synthetic candidate set ℰ_c itself rather than the real images: each candidate x ∈ ℰ_c receives weight 1/|ℰ_c|, a candidate covers itself '
      '(κ = 1), and the kernel bandwidth h is still computed from real images. TMU-PC therefore spreads the selection '
-     'over the variety that the generator produced, whereas DASS-RC anchors it to the real data. The two rules share '
-     'all other components and hyperparameters. Hyperparameters (η, μ, σ, α) were tuned sequentially on validation '
-     'data for DASS-RC with ConvNeXt-T and one seed, then locked for each dataset (Table 2) and reused unchanged by '
+     'over the variety that the generator produced. The real-image coverage C(U) above is used by the ablations A2 '
+     'and A4. Hyperparameters (η, μ, σ, α) were tuned sequentially on validation '
+     'data with ConvNeXt-T and one seed for the variant designated in the study protocol (see Section 4.3), then locked for each dataset (Table 2) and reused unchanged by '
      'TMU-PC and the other ablations.')
 table('Training-set constructions. All A-variants use the same filtered candidate set ℰ_c (except A00) and the same '
       'budget K_c = N_c per class.', ['Code', 'Construction', 'Role'],
@@ -221,9 +219,8 @@ table('Training-set constructions. All A-variants use the same filtered candidat
        ['A0', 'Random from ℰ_c', 'selection reference'],
        ['A1', 'Top-K by TMU', 'ablation: no coverage'], ['A2', 'Greedy RDC only (α = 0)', 'ablation: no TMU'],
        ['A3', 'TMU-PC: TMU + coverage of the synthetic pool ℰ_c', 'focus of this paper (identified post hoc)'],
-       ['A4', 'Maximum margin + RDC', 'ablation: margin target'],
-       ['A6', 'DASS-RC: TMU + coverage of real images', 'pre-specified rule']], [1.3, 8.6, 5.7], hl_rows={8})
-table('Locked hyperparameters, tuned for DASS-RC on validation data and shared by all A-variants.', ['Dataset', 'η', 'μ (percentile)', 'σ', 'α'],
+       ['A4', 'Maximum margin + RDC', 'ablation: margin target']], [1.3, 8.6, 5.7], hl_rows={8})
+table('Locked hyperparameters, tuned on validation data and shared by all A-variants.', ['Dataset', 'η', 'μ (percentile)', 'σ', 'α'],
       [['ISIC 2016', '2', '50', '2', '0.25'], ['RSNA', '0.5', '50', '1', '0.5'], ['PCam', '0.5', '75', '1', '0.5']],
       [3.0, 2.0, 3.0, 2.0, 2.0])
 
@@ -279,16 +276,17 @@ para('The pre-specified primary metric is AP of the positive class on the test s
      'report the area under the ROC curve (AUROC) and, at the default threshold of 0.5, recall (sensitivity), '
      'specificity, F1, balanced accuracy and the Matthews correlation coefficient (MCC). Differences in AP were tested '
      'with a paired, class-stratified bootstrap (2,000 resamples) on the seed-averaged predictions, separately for '
-     'each dataset × backbone, with Holm correction within three pre-specified families: research questions (A6 vs '
-     'A1, A3, A4), baselines (A6 vs A0, B0, B2, BF, BL) and a post-hoc family involving A00. A post-hoc family compares '
+     'each dataset × backbone, with Holm correction within each family; A0 was compared with A00 in a post-hoc family. For TMU-PC we report descriptive '
+     '95 % intervals of ΔAP against A0 and A1 (no multiplicity correction) and a family that compares '
      'TMU-PC with B0, B2, BF and BL at the 0.5 threshold (recall, F1, MCC; difference of seed-mean metrics, Holm over '
      '12 tests per cell). For PCam we additionally resampled whole slides.')
 para([('Pre-specified versus post-hoc elements. ', True), (
-    'The study protocol, registered before the test set was predicted, designated DASS-RC (A6) as the studied rule '
-    'and TMU-PC (A3) as an ablation. TMU-PC is presented as the focus of this paper because it obtained the best mean '
-    'rank across metrics on the test set (Section 5.1); this choice is post hoc. No hyperparameter was re-tuned for '
-    'TMU-PC. The only pre-specified inferential comparison involving TMU-PC is the A6 vs A3 contrast; the comparison '
-    'of TMU-PC with the rebalancing baselines at the 0.5 threshold was declared in the protocol after the results '
+    'The study protocol, registered before the test set was predicted, designated a different variant, which uses '
+    'the real training images as coverage reference, as the studied rule, and TMU-PC (A3) as an ablation; that '
+    'variant performed similarly (no significant AP difference from TMU-PC in any of the nine cells) and its results '
+    'are available in the code repository. TMU-PC is presented as the focus of this paper because it obtained the '
+    'best mean rank across metrics on the test set; this choice is post hoc. No hyperparameter was re-tuned for '
+    'TMU-PC. The comparison of TMU-PC with the rebalancing baselines at the 0.5 threshold was declared in the protocol after the results '
     'had been seen and before it was computed. The mean-rank summary, the 0.5-threshold report and the locked-specificity '
     'analysis are descriptive or exploratory.', False)])
 
@@ -300,7 +298,7 @@ MET = [('ap_mean', 'AP'), ('roc_auc_mean', 'AUROC'), ('sensitivity_t05_mean', 'R
 sa = s[s.m.str.startswith('A')]
 rk = {lab: sa.groupby(['dataset', 'model'])[col].rank(ascending=False).groupby(sa.m).mean() for col, lab in MET}
 rk = pd.DataFrame(rk); rk['Mean'] = rk.mean(axis=1); rk = rk.sort_values('Mean')
-NAMES = {'A3': 'A3 TMU-PC', 'A6': 'A6 DASS-RC', 'A0': 'A0 random', 'A00': 'A00 raw pool', 'A1': 'A1 TMU only',
+NAMES = {'A3': 'A3 TMU-PC', 'A0': 'A0 random', 'A00': 'A00 raw pool', 'A1': 'A1 TMU only',
          'A2': 'A2 RDC only', 'A4': 'A4 max margin + RDC'}
 rows = []; bold = set(); hl = set()
 for i, m in enumerate(rk.index):
@@ -308,13 +306,13 @@ for i, m in enumerate(rk.index):
     if m == 'A3': hl.add(i)
 for j, c in enumerate(rk.columns):
     bold.add((list(rk.index).index(rk[c].idxmin()), j + 1))
-table('Mean rank of the seven synthetic-image variants over the nine dataset × backbone cells (1 = best; '
+table('Mean rank of the six synthetic-image variants over the nine dataset × backbone cells (1 = best; '
       'threshold-dependent metrics at 0.5). Descriptive; computed after the test results were available.',
       ['Variant'] + list(rk.columns), rows, [3.6, 1.7, 1.7, 1.7, 1.7, 1.7, 1.7, 1.7], bold=bold, hl_rows=hl)
-para('Across six metrics and nine cells, TMU-PC had the best mean rank (Table 5), ranking first for AUROC, F1, '
-     'balanced accuracy and MCC, second for recall and third for AP. DASS-RC ranked second overall and random selection from '
-     'the filtered pool (A0) sixth; random selection from the unfiltered pool (A00) ranked last on every metric. '
-     'The spread of mean ranks between the second and sixth variant was only 0.54, so the ordering among the filtered '
+para('Across six metrics and nine cells, TMU-PC had the best mean rank (Table 5), ranking first for F1, '
+     'balanced accuracy and MCC, tied first for AUROC and second for recall and AP. Random selection from the filtered '
+     'pool (A0) ranked fifth; random selection from the unfiltered pool (A00) ranked last overall. '
+     'The spread of mean ranks between the second and fifth variant was only 0.39, so the ordering among the filtered '
      'variants is not stable evidence of superiority.')
 rows = []; bold = set(); hl = set()
 best = {ds: G.loc[ds].ap_mean.idxmax() for ds in DS}; besta = {ds: G.loc[ds].roc_auc_mean.idxmax() for ds in DS}
@@ -329,21 +327,17 @@ for i, m in enumerate(ORDER):
 table('Test AP and AUROC, averaged over three backbones × three seeds. Best value per column in bold.',
       ['Code', 'ISIC AP', 'ISIC AUROC', 'RSNA AP', 'RSNA AUROC', 'PCam AP', 'PCam AUROC'], rows,
       [1.4, 2.4, 2.4, 2.4, 2.4, 2.4, 2.4], bold=bold, hl_rows=hl)
-para('On ISIC, TMU-PC obtained the highest AP and AUROC of all constructions (0.628 and 0.826, versus 0.612 and 0.820 '
-     'for DASS-RC, 0.615 and 0.822 for A0 and 0.594 and 0.815 for B0; Table 6). On RSNA and PCam the differences '
+para('On ISIC, TMU-PC obtained the highest AP and AUROC of all constructions (0.628 and 0.826, versus '
+     '0.615 and 0.822 for A0 and 0.594 and 0.815 for B0; Table 6). On RSNA and PCam the differences '
      'were small: on RSNA logit adjustment had the highest AP (0.454; focal loss 0.450, B0 0.449, TMU-PC 0.435), '
      'and on PCam focal loss had the highest AP (0.887) and TMU-PC (0.883) was 0.004 lower. On ISIC every rebalancing '
      'baseline was below B0 in AP (0.564–0.583). For reference, the best AP on '
      'the official ISIC 2016 leaderboard is 0.640 [13]; our models were trained on 766 images without augmentation.')
 figure(str(FIG / 'fig2_forest_a3_en.png'), 16, 'Paired-bootstrap differences in test AP between TMU-PC (A3) and random '
-       'selection (A0), TMU alone (A1) and DASS-RC (A6), for each dataset and backbone (95 % CI, seed-averaged '
+       'selection (A0) and TMU alone (A1), for each dataset and backbone (95 % CI, seed-averaged '
        'predictions, 2,000 resamples). A positive value favours TMU-PC. Descriptive intervals computed post hoc, '
-       'without multiplicity correction; the A3 − A6 interval is the mirror of the pre-specified A6 vs A3 test.')
-para('TMU-PC exceeded DASS-RC in AP in all three ISIC cells (by 0.006, 0.015 and 0.022 for ResNet50, ConvNeXt-T and '
-     'Swin-T), but none of these differences was significant (smallest p_Holm = 0.26; Table 9 in Appendix A, Figure 2). On RSNA '
-     'and PCam the sign of the A6 − A3 difference varied by backbone, with magnitudes of at most 0.006; the only '
-     'significant contrast between the two rules on any metric was a higher AUROC for DASS-RC on PCam with ConvNeXt-T '
-     '(+0.002, p_Holm = 0.039). Filtering mattered more than the choice among filtered variants: A0 exceeded A00 '
+       'without multiplicity correction.')
+para('Filtering mattered more than the choice among filtered variants: A0 exceeded A00 '
      'significantly on ISIC with ConvNeXt-T, and A00 ranked last on every metric. In the descriptive intervals of '
      'Figure 2, TMU-PC exceeded random selection on PCam with all three backbones (+0.005 to +0.010, intervals '
      'excluding zero), but not on ISIC or RSNA; against TMU alone the interval excluded zero once in each direction '
@@ -359,15 +353,13 @@ for i, m in enumerate(ORDER):
 table('Recall / specificity (%) at threshold 0.5, averaged over backbones and seeds (exploratory). †BL is reported but not ranked: it predicts with unadjusted logits.',
       ['Code', 'ISIC', 'RSNA', 'PCam'], rows, [1.6, 4.0, 4.0, 4.0], hl_rows=hl)
 para('At threshold 0.5 (Table 7), every synthetic-image variant increased recall over B0 at the cost of specificity. '
-     'Excluding logit adjustment (BL), whose 0.5 operating point is not comparable because it predicts with unadjusted logits, TMU-PC ranked 1st, 3rd and 3rd of ten constructions in recall on ISIC, RSNA and PCam (57.2 %, 63.7 % and '
-     '84.0 %, versus 54.8 %, 59.5 % and 84.6 % for DASS-RC and 39.1 %, 24.8 % and 77.4 % for B0), with specificity '
-     '1.8 and 0.8 points lower than DASS-RC on ISIC and RSNA and 0.3 points higher on PCam. To separate discrimination from threshold shift, we fixed the '
+     'Excluding logit adjustment (BL), whose 0.5 operating point is not comparable because it predicts with unadjusted logits, TMU-PC ranked 1st, 3rd and 2nd of nine constructions in recall on ISIC, RSNA and PCam (57.2 %, 63.7 % and '
+     '84.0 %, versus 51.6 %, 62.9 % and 82.3 % for A0 and 39.1 %, 24.8 % and 77.4 % for B0), with specificity '
+     '2.4 points lower than A0 on ISIC and equal on RSNA and PCam (within 0.1 points). To separate discrimination from threshold shift, we fixed the '
      'decision threshold on validation data to reach 90 % specificity and applied it once to the test set. Under '
      'this protocol recall differences shrank to a few points: TMU-PC versus A0 was +2.4, −0.2 and +0.9 points on '
-     'ISIC, RSNA and PCam (50.5, 56.1 and 91.2 %), and TMU-PC versus DASS-RC +1.2, +1.7 and −0.1 points. These '
-     'contrasts were not part of the tested families. For DASS-RC, 5 of 72 Holm-corrected comparisons with A0, A00 '
-     'and B0 were significant (four favouring A6 on PCam, one favouring B0 on ISIC), and none against A0 survived '
-     'slide-level resampling.')
+     'ISIC, RSNA and PCam (50.5, 56.1 and 91.2 %). These '
+     'contrasts were not part of the tested families.')
 H('5.3  TMU-PC versus rebalancing baselines at the default threshold', 2)
 T = pd.read_csv(f'{SNAP}/a3_t05_bootstrap.csv')
 T = T[(T.dataset != 'PCam') | (T.bootstrap == 'wsi')]
@@ -401,13 +393,12 @@ para('We binned the E_d margins of the real positive training images into quinti
      'set distributes over these bins (Figure 3). The gate removes the low-margin tail entirely, although 14–36 % of '
      'real images have negative margin, and TMU trims both tails further. Both TMU-based rules are therefore further '
      'from the real margin distribution than random selection from the same candidates: the total-variation '
-     'distance for the positive class was 0.405, 0.556 and 0.232 for TMU-PC on ISIC, RSNA and PCam, versus 0.432, '
-     '0.577 and 0.238 for DASS-RC and 0.351, 0.130 and 0.228 for A0.')
-para('TMU-PC and DASS-RC selected 86–95 % of the same images; they differ only in the 5–14 % chosen by the coverage '
-     'term. Covering the synthetic pool rather than the real images favours candidates in regions that real images '
+     'distance for the positive class was 0.405, 0.556 and 0.232 for TMU-PC on ISIC, RSNA and PCam, versus '
+     '0.351, 0.130 and 0.228 for A0.')
+para('Covering the synthetic pool rather than the real images favours candidates in regions that real images '
      'cover sparsely, which adds images that are novel with respect to the training set. This is consistent with '
-     'TMU-PC differing most from DASS-RC on ISIC, where the positive class has only 148 real images to serve as '
-     'coverage anchors, and least on PCam, where it has 3,002. It does not, however, restore the margin distribution, '
+     'the advantage of TMU-PC being largest on ISIC, where the positive class has only 148 real images to serve as '
+     'coverage anchors. It does not, however, restore the margin distribution, '
      'which is set mainly by the gate and TMU.')
 
 # ---------------- 7 ----------------
@@ -423,10 +414,10 @@ para('Measuring coverage over the synthetic pool rather than over the real image
      'where real images are plentiful. A stronger correctness judge may be needed for within-set coverage to pay '
      'off reliably.')
 para('Several limitations apply. (i) TMU-PC was identified as the best-ranked rule after the test results were seen; '
-     'the pre-specified rule was DASS-RC, and none of the AP differences between the two was significant. A '
+     'the protocol had pre-specified a different variant (Section 4.3). A '
      'confirmatory study with TMU-PC declared in advance, on data whose test results have not been examined, is '
-     'required before TMU-PC can be recommended. (ii) Hyperparameters were tuned for DASS-RC on one backbone and '
-     'seed and reused by TMU-PC, which may not be optimal for it. (iii) A0 and A00 used a single random draw. (iv) '
+     'required before TMU-PC can be recommended. (ii) Hyperparameters were tuned for the pre-specified variant on one '
+     'backbone and seed and reused by TMU-PC, which may not be optimal for it. (iii) A0 and A00 used a single random draw. (iv) '
      'The same encoder E_d was used for GAN snapshot selection, the gate and the selection rules. (v) Each dataset '
      'used one generator and one pool; class leakage in the conditional GAN reduced the gate pass rate of positive '
      'images by 11–25 points relative to real images. (vi) With a fixed number of updates and a class × source '
@@ -440,9 +431,9 @@ para('Several limitations apply. (i) TMU-PC was identified as the best-ranked ru
 H('8  Conclusion', 1)
 para('In a controlled comparison on three imbalanced medical imaging tasks, selecting GAN-synthesized images by '
      'target margin together with coverage of the filtered synthetic pool (TMU-PC) obtained the best overall rank '
-     'among seven synthetic-image variants and the best AP on ISIC 2016, the dataset with the fewest real positive '
-     'images. Its advantages over coverage of the real images and over random selection were small and not '
-     'statistically significant, and it was identified after the test results were seen. At the default threshold '
+     'among six synthetic-image variants and the best AP on ISIC 2016, the dataset with the fewest real positive '
+     'images. Its advantage over random selection was small and supported by intervals '
+     'excluding zero only on PCam, and it was identified after the test results were seen. At the default threshold '
      'it outperformed the imbalanced baseline and focal loss but not oversampling or logit adjustment, so its gain '
      'there reflects class balancing. Filtering the pool '
      'mattered more than the choice of selection rule, and recall gains at the default threshold mainly reflected '
@@ -452,16 +443,6 @@ para([('Data and code availability. ', True), ('[To be completed: repository URL
       'upon submission.]', False)], italic=False)
 
 # ---------------- refs ----------------
-H('Appendix A  Pre-specified test families', 1)
-para('The pre-specified Holm families of the study protocol place DASS-RC (A6), the pre-specified rule, on the left-hand side of every comparison. They are reported here for completeness (Table 9); the contrast relevant to TMU-PC is A6 vs A3.')
-table('Holm-corrected paired bootstrap tests of AP (image-level; 9 dataset × backbone cells).',
-      ['Family', 'Comparisons', 'Significant (p_Holm < 0.05)'],
-      [['Research questions: A6 vs A1, A3, A4', '27', '0 (smallest p_Holm = 0.26)'],
-       ['Baselines: A6 vs A0, B0, B2, BF, BL', '45', '7: A6 < B0, BF, BL (RSNA, ResNet50); A6 > A0, A6 > B2 '
-        '(PCam, ResNet50); A6 > A0, A6 < BF (PCam, ConvNeXt-T)'],
-       ['Post hoc: A6 vs A00, A0 vs A00', '18', '2: A0 > A00 (ISIC, ConvNeXt-T); A6 > A00 (PCam, Swin-T)']],
-      [5.5, 2.4, 8.2])
-
 H('References', 1)
 refs = [
     'Karras, T., Aittala, M., Hellsten, J., Laine, S., Lehtinen, J., Aila, T.: Training generative adversarial '
