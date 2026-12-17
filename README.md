@@ -172,7 +172,40 @@ Prediction files are complete for ISIC, RSNA and PCam (3 backbones × 3 seeds) f
 new dataset (ISIC 2020) is declared in METHOD_RC.md §5.4ad and not yet run. `scripts/paper_tables.py` regenerates every number from those files; a snapshot is kept in
 [`results/`](results/) with the date and commit it was produced from.
 
-<!-- Numbers are intentionally not copied here until the experiment set is final; see results/summary.csv. -->
+Average precision on the test set (mean over 3 backbones × 3 seeds; best per column in bold):
+
+| Code | ISIC 2016 | RSNA | PCam |
+|---|---|---|---|
+| B0 | 0.594 | 0.449 | 0.884 |
+| B2 | 0.583 | 0.431 | 0.880 |
+| BF | 0.564 | 0.450 | **0.887** |
+| BL | 0.582 | **0.454** | 0.886 |
+| A00 | 0.594 | 0.426 | 0.872 |
+| A0 | 0.615 | 0.440 | 0.873 |
+| A1 | 0.606 | 0.439 | 0.885 |
+| A2 | 0.605 | 0.436 | 0.878 |
+| **A3 TMU-PC** | **0.628** | 0.435 | 0.883 |
+| A4 | 0.601 | 0.439 | 0.882 |
+
+* Mean rank over six metrics and nine dataset × backbone cells, among the six synthetic-image variants: A3 2.75, A4 3.20,
+  A2 3.33, A1 3.47, A0 3.59, A00 4.65 (descriptive).
+* ΔAP A3 − A0 (95 % bootstrap CI, descriptive): the interval excludes zero only on PCam, for all three backbones
+  (+0.005 to +0.010).
+* At threshold 0.5, recall / specificity (%) of A3 vs. A0 vs. B0: ISIC 57.2 / 88.3, 51.6 / 90.7, 39.1 / 95.1;
+  RSNA 63.7 / 86.7, 62.9 / 86.7, 24.8 / 96.7; PCam 84.0 / 96.0, 82.3 / 96.1, 77.4 / 98.1. With specificity locked at
+  90 % on validation, recall A3 − A0 is +2.4 / −0.1 / +0.9 points.
+* These results are exploratory: TMU-PC was chosen after the test results were seen.
+
+Filtering funnel (pool → after NC → eligible ℰ_c → budget K_c):
+
+| Dataset | Negative class | Positive class |
+|---|---|---|
+| ISIC | 1,854 → 1,486 → 1,297 → 618 | 444 → 426 → 217 → 148 |
+| RSNA | 22,566 → 21,310 → 17,881 → 7,522 | 3,177 → 3,171 → 2,375 → 1,059 |
+| PCam | 54,036 → 32,967 → 28,618 → 18,012 | 9,006 → 8,739 → 6,242 → 3,002 |
+
+Per-step counts (within-pool duplicates, near-train suspects, confirmed copies) and the generator snapshot table are in
+[docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md) §3.
 
 ## Reproducibility notes
 

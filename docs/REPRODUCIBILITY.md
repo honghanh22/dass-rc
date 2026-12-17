@@ -11,9 +11,10 @@ METHOD_RC.md (§5.4z–§5.4ac). The paper's extra analyses are post hoc and are
 
 | Paper element | Command | Output |
 |---|---|---|
-| A3 vs. B0 / B2 / BF / BL at threshold 0.5 (Table 8, §5.4aa) | `python scripts/rc_a3_t05_bootstrap.py` | `results/2026-12-17_cdbdb5b/a3_t05_bootstrap.csv` |
+| A3 vs. B0 / B2 / BF / BL at threshold 0.5 (Table 9, §5.4aa) | `python scripts/rc_a3_t05_bootstrap.py` | `results/2026-12-17_cdbdb5b/a3_t05_bootstrap.csv` |
 | Descriptive ΔAP CIs, A3 − {A0, A1} (Figure 2, §5.4ab) | `python scripts/rc_a3_axis_ci.py` | `results/2026-12-17_cdbdb5b/a3_axis_ci.csv` |
 | Result tables of the paper (filtered snapshot) | `python scripts/rc_tmu_pc_export.py` | `results/2026-12-17_cdbdb5b/paper_tmu_pc/` |
+| Filtering funnel (paper Table 5) | `python scripts/rc_funnel.py --root <root> --out results/2026-12-17_cdbdb5b/paper_tmu_pc/funnel.csv` | `paper_tmu_pc/funnel.csv` |
 | Figures 1–3 | `python paper/figs.py en` / `vi` | `paper/figures/` |
 | Paper (EN / VI) | `python paper/build_paper_a3.py <out.docx>` / `build_paper_a3_vi.py` | Word file |
 
@@ -82,13 +83,27 @@ Checked in code and on the saved artefacts (`verify_rc_selection.py`, 2026-12-15
 | Random selection seed of A0 | **fixed** (`seed = 2026`) for all classifier seeds | `select_class(seed=cfg.seed)` |
 | Hyper-parameters | selection rules use values tuned on validation; A0 has none | `rc_params.json` |
 
-Pool funnel (pool → after NC → eligible → budget), from `final.json`:
+Pool funnel, from `final.json`, `rc_cache.npz` and `rc_nc_confirmed.json` (gate pass rate relative to the NC output):
 
-| Dataset | Negative class | Positive class |
-|---|---|---|
-| ISIC | 1,854 → 1,486 → 1,297 → 618 | 444 → 426 → 217 → 148 |
-| RSNA | 22,566 → 21,310 → 17,881 → 7,522 | 3,177 → 3,171 → 2,375 → 1,059 |
-| PCam | 54,036 → 32,967 → 28,618 → 18,012 | 9,006 → 8,739 → 6,242 → 3,002 |
+| Dataset / class | Budget K_c | Pool | Within-pool duplicates | Near-train suspects (confirmed copies) | After NC | Eligible ℰ_c | Gate pass |
+|---|---|---|---|---|---|---|---|
+| ISIC benign | 618 | 1,854 | 368 | 8 (0) | 1,486 | 1,297 | 87 % |
+| ISIC malignant | 148 | 444 | 18 | 2 (0) | 426 | 217 | 51 % |
+| RSNA negative | 7,522 | 22,566 | 1,256 | 181 (2) | 21,310 | 17,881 | 84 % |
+| RSNA positive | 1,059 | 3,177 | 6 | 2 (0) | 3,171 | 2,375 | 75 % |
+| PCam negative | 18,012 | 54,036 | 21,069 | 759 (0) | 32,967 | 28,618 | 87 % |
+| PCam positive | 3,002 | 9,006 | 267 | 14 (0) | 8,739 | 6,242 | 71 % |
+
+No candidate was a pixel duplicate of a training image; every class has ℰ_c ≥ K_c (no budget shortfall).
+
+Generator snapshot selection (KID on `E_d` features vs. real training images of the same class; worst class, EMA 0.5;
+validation and test never used):
+
+| Dataset | Trained (kimg) | Selected (kimg) | KID negative | KID positive | Stop |
+|---|---|---|---|---|---|
+| ISIC 2016 | 3,000 | 2,600 | 0.118 | 0.115 | cap of 3,000 kimg |
+| RSNA | 3,800 | 3,300 | 0.025 | 0.027 | early stopping (cap raised 3,000 → 4,500) |
+| PCam | 1,300 | 800 | 1.474 | 0.058 | early stopping |
 
 So the A3–A0 comparison measures the effect of the **selection rule alone** (TMU-PC vs. uniform sampling) given
 the same filtered pool, budget and training recipe. Two consequences for interpretation:

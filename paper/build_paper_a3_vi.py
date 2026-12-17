@@ -280,6 +280,21 @@ para('Với RSNA, snapshot tốt nhất trùng đúng trần ban đầu 3.000 ki
      'luyện GAN nhưng trước mọi kết quả classifier, vì FID dao động mạnh giữa các snapshot gần như giống nhau; mọi '
      'snapshot được chấm lại. Giá trị KID không so sánh được giữa các bộ dữ liệu vì E_d khác nhau. Ảnh ứng viên được '
      'sinh từ snapshot đã chọn với truncation ψ = 1 (không cắt) và seed cố định.')
+table('Số ảnh qua từng bước lọc theo lớp: pool ứng viên, trùng trong pool, nghi vấn gần ảnh train (trong ngoặc: số ảnh '
+      'được xác nhận là bản sao sau khi xem thủ công), pool sau NC, tập ℰ_c sau cổng margin, tỉ lệ qua cổng (tính trên '
+      'số ảnh sau NC) và ngân sách K_c.',
+      ['Bộ / lớp', 'Pool', 'Trùng pool', 'Nghi vấn', 'Sau NC', 'ℰ_c', 'Qua cổng', 'K_c'],
+      [['ISIC lành', '1.854', '368', '8 (0)', '1.486', '1.297', '87 %', '618'],
+       ['ISIC ác', '444', '18', '2 (0)', '426', '217', '51 %', '148'],
+       ['RSNA âm', '22.566', '1.256', '181 (2)', '21.310', '17.881', '84 %', '7.522'],
+       ['RSNA dương', '3.177', '6', '2 (0)', '3.171', '2.375', '75 %', '1.059'],
+       ['PCam âm', '54.036', '21.069', '759 (0)', '32.967', '28.618', '87 %', '18.012'],
+       ['PCam dương', '9.006', '267', '14 (0)', '8.739', '6.242', '71 %', '3.002']],
+      [3.0, 1.7, 1.7, 1.7, 1.7, 1.7, 1.6, 1.7])
+para('Không ảnh ứng viên nào trùng pixel với ảnh train, và chỉ hai ảnh nghi vấn (lớp âm RSNA) được xác nhận là bản '
+     'sao; phần lớn ảnh bị loại là trùng trong pool, tức bộ sinh lặp lại chính nó (39 % pool lớp âm PCam). Mọi lớp đều '
+     'còn nhiều ứng viên hơn ngân sách. Lớp dương qua cổng ít hơn lớp âm (51–75 % so với 84–87 %), phù hợp với hiện '
+     'tượng rò lớp của bộ sinh có điều kiện.')
 para('Classifier là ResNet50 [16] (cố định thống kê batch normalisation), ConvNeXt-T [17] và Swin-T [18] tiền huấn '
      'luyện trên ImageNet, mỗi mạng có head gồm global average pooling, dropout 0,3 và lớp dense. Huấn luyện gồm 5 epoch '
      'cho head (learning rate 1e-3) rồi tối đa 30 epoch fine-tune (1e-5), batch 16, dừng sớm với patience 8, và chọn '
@@ -323,7 +338,7 @@ for j, c in enumerate(rk.columns):
 table('Thứ hạng trung bình của sáu biến thể có ảnh sinh trên chín ô bộ dữ liệu × backbone (1 = tốt nhất; các chỉ '
       'số phụ thuộc ngưỡng tính tại 0,5). Mô tả; tính sau khi đã có kết quả test.',
       ['Biến thể'] + list(rk.columns), rows, [3.8, 1.6, 1.7, 1.7, 1.6, 1.6, 1.6, 1.6], bold=bold, hl_rows=hl)
-para('Trên sáu chỉ số và chín ô, TMU-PC có thứ hạng trung bình tốt nhất (Bảng 5): đứng đầu về F1, độ chính xác '
+para('Trên sáu chỉ số và chín ô, TMU-PC có thứ hạng trung bình tốt nhất (Bảng 6): đứng đầu về F1, độ chính xác '
      'cân bằng và MCC, đồng hạng nhất về AUROC, thứ hai về độ nhạy và AP. Chọn ngẫu nhiên từ pool đã '
      'lọc (A0) đứng thứ năm; chọn ngẫu nhiên từ pool chưa lọc (A00) đứng cuối tổng thể. Khoảng cách thứ hạng trung bình '
      'giữa biến thể thứ hai và thứ năm chỉ là 0,39, nên thứ tự giữa các biến thể đã lọc không phải bằng chứng vững '
@@ -342,7 +357,7 @@ table('AP và AUROC trên tập test, trung bình 3 backbone × 3 seed. In đậ
       ['Mã', 'ISIC AP', 'ISIC AUROC', 'RSNA AP', 'RSNA AUROC', 'PCam AP', 'PCam AUROC'], rows,
       [1.4, 2.4, 2.4, 2.4, 2.4, 2.4, 2.4], bold=bold, hl_rows=hl)
 para('Trên ISIC, TMU-PC đạt AP và AUROC cao nhất trong mọi cách xây dựng (0,628 và 0,826, so với '
-     '0,615 và 0,822 của A0, 0,594 và 0,815 của B0; Bảng 6). Trên RSNA và PCam, chênh lệch nhỏ: trên RSNA, '
+     '0,615 và 0,822 của A0, 0,594 và 0,815 của B0; Bảng 7). Trên RSNA và PCam, chênh lệch nhỏ: trên RSNA, '
      'logit adjustment có AP cao nhất (0,454; focal loss 0,450, B0 0,449, TMU-PC 0,435), và trên PCam focal loss có AP '
      'cao nhất (0,887), TMU-PC (0,883) thấp hơn 0,004. Trên ISIC, mọi baseline cân bằng lớp đều có AP thấp hơn B0 '
      '(0,564–0,583). Để tham khảo, AP cao nhất trên bảng xếp '
@@ -367,7 +382,7 @@ for i, m in enumerate(ORDER):
     if m == 'A3': hl.add(i)
 table('Độ nhạy / độ đặc hiệu (%) tại ngưỡng 0,5, trung bình theo backbone và seed (khám phá). †BL được báo cáo nhưng không xếp hạng vì dự đoán bằng logit chưa điều chỉnh.',
       ['Mã', 'ISIC', 'RSNA', 'PCam'], rows, [1.6, 4.0, 4.0, 4.0], hl_rows=hl)
-para('Tại ngưỡng 0,5 (Bảng 7), mọi biến thể có ảnh sinh đều tăng độ nhạy so với B0 nhưng giảm độ đặc hiệu. Không tính BL (dự đoán bằng logit chưa điều chỉnh nên điểm làm việc tại 0,5 không so sánh được), TMU-PC xếp '
+para('Tại ngưỡng 0,5 (Bảng 8), mọi biến thể có ảnh sinh đều tăng độ nhạy so với B0 nhưng giảm độ đặc hiệu. Không tính BL (dự đoán bằng logit chưa điều chỉnh nên điểm làm việc tại 0,5 không so sánh được), TMU-PC xếp '
      'thứ 1, 3 và 2 trong chín cách xây dựng về độ nhạy trên ISIC, RSNA và PCam (57,2 %, 63,7 % và 84,0 %, so với '
      '51,6 %, 62,9 % và 82,3 % của A0 và 39,1 %, 24,8 % và 77,4 % của B0); độ đặc hiệu thấp hơn A0 2,4 điểm '
      'trên ISIC và bằng A0 trên RSNA và PCam (chênh không quá 0,2 điểm). Để tách khả năng phân biệt khỏi việc dịch ngưỡng, chúng '
@@ -391,7 +406,7 @@ table('TMU-PC so với các baseline tại ngưỡng 0,5: số ô bộ dữ li�
       ['Chỉ số', 'so với B0', 'so với B2 (lặp mẫu)', 'so với BF (focal)', 'so với BL† (logit adj.)'], rows,
       [2.4, 2.6, 3.0, 2.9, 3.1])
 para('TMU-PC có độ nhạy cao hơn có ý nghĩa so với baseline mất cân bằng ở cả chín ô và so với focal loss ở tám ô '
-     '(Bảng 8), ví dụ +0,49 so với focal loss trên RSNA với ResNet50, và F1 cao hơn có ý nghĩa so với cả hai ở bốn ô. '
+     '(Bảng 9), ví dụ +0,49 so với focal loss trên RSNA với ResNet50, và F1 cao hơn có ý nghĩa so với cả hai ở bốn ô. '
      'So với hai baseline có cân bằng lớp thì khác: F1 và MCC khác có ý nghĩa so với lặp mẫu ở một ô và so với logit '
      'adjustment ở hai ô, đều nghiêng về TMU-PC, trong khi logit adjustment có độ nhạy cao hơn có ý nghĩa ở sáu ô. '
      'Trên PCam, focal loss có MCC cao hơn có ý nghĩa so với TMU-PC với ResNet50 và ConvNeXt-T. Như vậy ưu thế của '

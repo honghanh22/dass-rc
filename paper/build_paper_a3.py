@@ -264,6 +264,22 @@ para('For RSNA the best snapshot coincided with the initial cap of 3,000 kimg, s
      'nearly identical snapshots; all snapshots were re-scored. KID values are not comparable across datasets '
      'because E_d differs. Candidate images were sampled from the selected snapshot with truncation ψ = 1 '
      '(no truncation) and fixed seeds.')
+table('Filtering funnel per class: candidate pool, within-pool duplicates, near-train suspects (in brackets: confirmed '
+      'copies after manual review), pool after NC, eligible set ℰ_c after the margin gate, gate pass rate (relative to '
+      'the NC output) and budget K_c.',
+      ['Dataset / class', 'Pool', 'Pool dup.', 'Suspects', 'After NC', 'ℰ_c', 'Pass', 'K_c'],
+      [['ISIC benign', '1,854', '368', '8 (0)', '1,486', '1,297', '87 %', '618'],
+       ['ISIC malignant', '444', '18', '2 (0)', '426', '217', '51 %', '148'],
+       ['RSNA negative', '22,566', '1,256', '181 (2)', '21,310', '17,881', '84 %', '7,522'],
+       ['RSNA positive', '3,177', '6', '2 (0)', '3,171', '2,375', '75 %', '1,059'],
+       ['PCam negative', '54,036', '21,069', '759 (0)', '32,967', '28,618', '87 %', '18,012'],
+       ['PCam positive', '9,006', '267', '14 (0)', '8,739', '6,242', '71 %', '3,002']],
+      [3.2, 1.7, 1.7, 1.7, 1.7, 1.7, 1.4, 1.7])
+para('No candidate was a pixel duplicate of a training image, and only two near-train suspects (RSNA negative) were '
+     'confirmed as copies; most removals were within-pool duplicates, i.e. the generator repeating itself (39 % of the '
+     'PCam negative pool). Every class retained more eligible candidates than its budget. The positive class passed '
+     'the gate less often than the negative class (51–75 % versus 84–87 %), consistent with class leakage in the '
+     'conditional generator.')
 para('Classifiers were ImageNet-pretrained ResNet50 [16] (with frozen batch-normalisation statistics), ConvNeXt-T [17] '
      'and Swin-T [18], each with a global-average-pooling, dropout (0.3) and dense head. Training used a 5-epoch '
      'head phase (learning rate 1e-3) followed by up to 30 fine-tuning epochs (1e-5), batch size 16, early stopping '
@@ -309,7 +325,7 @@ for j, c in enumerate(rk.columns):
 table('Mean rank of the six synthetic-image variants over the nine dataset × backbone cells (1 = best; '
       'threshold-dependent metrics at 0.5). Descriptive; computed after the test results were available.',
       ['Variant'] + list(rk.columns), rows, [3.6, 1.7, 1.7, 1.7, 1.7, 1.7, 1.7, 1.7], bold=bold, hl_rows=hl)
-para('Across six metrics and nine cells, TMU-PC had the best mean rank (Table 5), ranking first for F1, '
+para('Across six metrics and nine cells, TMU-PC had the best mean rank (Table 6), ranking first for F1, '
      'balanced accuracy and MCC, tied first for AUROC and second for recall and AP. Random selection from the filtered '
      'pool (A0) ranked fifth; random selection from the unfiltered pool (A00) ranked last overall. '
      'The spread of mean ranks between the second and fifth variant was only 0.39, so the ordering among the filtered '
@@ -328,7 +344,7 @@ table('Test AP and AUROC, averaged over three backbones × three seeds. Best val
       ['Code', 'ISIC AP', 'ISIC AUROC', 'RSNA AP', 'RSNA AUROC', 'PCam AP', 'PCam AUROC'], rows,
       [1.4, 2.4, 2.4, 2.4, 2.4, 2.4, 2.4], bold=bold, hl_rows=hl)
 para('On ISIC, TMU-PC obtained the highest AP and AUROC of all constructions (0.628 and 0.826, versus '
-     '0.615 and 0.822 for A0 and 0.594 and 0.815 for B0; Table 6). On RSNA and PCam the differences '
+     '0.615 and 0.822 for A0 and 0.594 and 0.815 for B0; Table 7). On RSNA and PCam the differences '
      'were small: on RSNA logit adjustment had the highest AP (0.454; focal loss 0.450, B0 0.449, TMU-PC 0.435), '
      'and on PCam focal loss had the highest AP (0.887) and TMU-PC (0.883) was 0.004 lower. On ISIC every rebalancing '
      'baseline was below B0 in AP (0.564–0.583). For reference, the best AP on '
@@ -352,7 +368,7 @@ for i, m in enumerate(ORDER):
     if m == 'A3': hl.add(i)
 table('Recall / specificity (%) at threshold 0.5, averaged over backbones and seeds (exploratory). †BL is reported but not ranked: it predicts with unadjusted logits.',
       ['Code', 'ISIC', 'RSNA', 'PCam'], rows, [1.6, 4.0, 4.0, 4.0], hl_rows=hl)
-para('At threshold 0.5 (Table 7), every synthetic-image variant increased recall over B0 at the cost of specificity. '
+para('At threshold 0.5 (Table 8), every synthetic-image variant increased recall over B0 at the cost of specificity. '
      'Excluding logit adjustment (BL), whose 0.5 operating point is not comparable because it predicts with unadjusted logits, TMU-PC ranked 1st, 3rd and 2nd of nine constructions in recall on ISIC, RSNA and PCam (57.2 %, 63.7 % and '
      '84.0 %, versus 51.6 %, 62.9 % and 82.3 % for A0 and 39.1 %, 24.8 % and 77.4 % for B0), with specificity '
      '2.4 points lower than A0 on ISIC and equal on RSNA and PCam (within 0.2 points). To separate discrimination from threshold shift, we fixed the '
@@ -376,7 +392,7 @@ table('TMU-PC versus the rebalancing baselines at threshold 0.5: number of datas
       'Holm over 12 tests per cell; PCam resampled by slide; post hoc).',
       ['Metric', 'vs B0', 'vs B2 (ROS)', 'vs BF (focal)', 'vs BL† (logit adj.)'], rows, [2.4, 2.8, 2.8, 2.8, 3.2])
 para('TMU-PC achieved significantly higher recall than the imbalanced baseline in all nine cells and than focal loss '
-     'in eight (Table 8), for example +0.49 against focal loss on RSNA with ResNet50, and significantly higher F1 than '
+     'in eight (Table 9), for example +0.49 against focal loss on RSNA with ResNet50, and significantly higher F1 than '
      'both in four cells. Against the two class-balanced baselines the picture differed: F1 and MCC differed '
      'significantly from oversampling in one cell and from logit adjustment in two, all favouring TMU-PC, while logit '
      'adjustment reached significantly higher recall in six cells. On PCam, focal loss had a significantly higher MCC '

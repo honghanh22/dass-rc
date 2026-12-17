@@ -44,7 +44,21 @@ cách chuẩn bị: [DATA.md](DATA.md).
 ## 3. Phương pháp TMU-PC (cho mỗi lớp c)
 
 Ngân sách K_c = N_c (số ảnh thật train của lớp c) → mỗi lớp nhận số ảnh sinh bằng số ảnh thật. Pool ⌈3·K_c⌉ ảnh sinh
-cho **mọi lớp** (k = 3).
+cho **mọi lớp** (k = 3). Lọc diễn ra ở ba mức: bộ sinh (chọn snapshot), từng ảnh (NC, gate), tập ảnh (TMU + PC).
+
+0. **Lọc bộ sinh (chọn snapshot GAN)**: StyleGAN2-ADA có điều kiện, chỉ train trên ảnh thật train (paper256, batch 16,
+   R1 γ = 1, ADA target 0,6; RSNA tắt lật ngang). Mỗi 100 kimg sinh 1.000 ảnh / lớp (PCam 3.000), tính KID (50 tập con)
+   với ảnh thật train cùng lớp trên đặc trưng E_d; điểm = KID lớp kém nhất (max), làm mượt EMA α = 0,5; dừng sớm khi
+   không giảm ≥ 2 % trong 5 snapshot (tối thiểu 400 kimg); giữ snapshot tốt nhất. Không dùng val / test. Sinh pool với
+   ψ = 1, seed cố định.
+
+   | Bộ | Đã train (kimg) | Chọn (kimg) | KID âm | KID dương | Lý do dừng |
+   |---|---|---|---|---|---|
+   | ISIC 2016 | 3.000 | 2.600 | 0,118 | 0,115 | chạm trần 3.000 |
+   | RSNA | 3.800 | 3.300 | 0,025 | 0,027 | dừng sớm (trần nâng 3.000 → 4.500) |
+   | PCam | 1.300 | 800 | 1,474 | 0,058 | dừng sớm (luật đổi FID → KID-E_d trước mọi kết quả classifier) |
+
+   KID không so sánh được giữa các bộ (E_d khác nhau).
 
 1. **NC (loại gần trùng)**: trên đặc trưng Inception-v3, ngưỡng τ = phân vị 1 % khoảng cách giữa các ảnh thật train.
    Trùng pixel với train → loại; gần train hơn τ → người dùng xác minh (`rc_nc_confirmed.json`); trùng trong pool →
@@ -56,6 +70,21 @@ cho **mọi lớp** (k = 3).
    (trọng số 1/|ℰ_c|, mỗi ứng viên tự phủ chính nó; h vẫn tính từ ảnh thật) → tập chọn trải đều trên sự đa dạng của
    bộ sinh. Các ablation A2, A4 dùng RDC (cùng hàm, mốc là ảnh thật train).
 5. **Greedy**: tối đa F = α·TMU + (1 − α)·PC (lazy greedy, bảo đảm 1 − 1/e).
+
+Số ảnh qua từng bước lọc (`scripts/rc_funnel.py` → `paper_tmu_pc/funnel.csv`; tỉ lệ qua gate tính trên
+số ảnh sau NC):
+
+| Bộ / lớp | K_c | Pool | Trùng trong pool | Nghi vấn gần train (xác nhận bản sao) | Sau NC | Qua gate (ℰ_c) | Qua gate |
+|---|---|---|---|---|---|---|---|
+| ISIC lành | 618 | 1.854 | 368 | 8 (0) | 1.486 | 1.297 | 87 % |
+| ISIC ác | 148 | 444 | 18 | 2 (0) | 426 | 217 | 51 % |
+| RSNA âm | 7.522 | 22.566 | 1.256 | 181 (2) | 21.310 | 17.881 | 84 % |
+| RSNA dương | 1.059 | 3.177 | 6 | 2 (0) | 3.171 | 2.375 | 75 % |
+| PCam âm | 18.012 | 54.036 | 21.069 | 759 (0) | 32.967 | 28.618 | 87 % |
+| PCam dương | 3.002 | 9.006 | 267 | 14 (0) | 8.739 | 6.242 | 71 % |
+
+Không ảnh nào trùng pixel với train; mọi lớp đủ ứng viên (ℰ_c ≥ K_c). Lớp bệnh qua gate ít hơn (51–75 % so với
+84–87 %): GAN có điều kiện rò lớp. Ảnh thật lớp bệnh cũng có 14–36 % margin âm, nên gate cắt cả phần "khó" thật.
 
 Tham số η, μ, σ, α dò tuần tự trên **val** (`rc-search`, ConvNeXt-T, seed 2026) rồi khoá (`rc_params.json`).
 Chi tiết công thức: METHOD_RC §2–§3. Code: [selection/rc.py](../src/dass/selection/rc.py),
@@ -118,6 +147,39 @@ với người khác). Cách chạy hằng ngày: [WORKFLOW.md](WORKFLOW.md).
   `SNAPSHOT.txt`).
 - File dự đoán: `results_<run>[_bnfz]/predictions/<model>__<method>_k3__s<seed>.npz` (xác suất val / test, nhãn, tên
   ảnh test, epoch tốt nhất, phiên bản code).
+
+AP trên test (trung bình 3 backbone × 3 seed; `results/2026-12-17_cdbdb5b/paper_tmu_pc/summary.csv`):
+
+| Mã | ISIC | RSNA | PCam |
+|---|---|---|---|
+| B0 | 0,594 | 0,449 | 0,884 |
+| B2 | 0,583 | 0,431 | 0,880 |
+| BF | 0,564 | 0,450 | **0,887** |
+| BL | 0,582 | **0,454** | 0,886 |
+| A00 | 0,594 | 0,426 | 0,872 |
+| A0 | 0,615 | 0,440 | 0,873 |
+| A1 | 0,606 | 0,439 | 0,885 |
+| A2 | 0,605 | 0,436 | 0,878 |
+| **A3 TMU-PC** | **0,628** | 0,435 | 0,883 |
+| A4 | 0,601 | 0,439 | 0,882 |
+
+Recall / Specificity (%) tại ngưỡng 0,5:
+
+| Mã | ISIC | RSNA | PCam |
+|---|---|---|---|
+| B0 | 39,1 / 95,1 | 24,8 / 96,7 | 77,4 / 98,1 |
+| B2 | 52,3 / 87,5 | 71,5 / 81,2 | 83,7 / 95,7 |
+| BF | 35,7 / 94,6 | 26,2 / 96,9 | 79,4 / 97,9 |
+| BL (không xếp hạng) | 61,9 / 81,0 | 70,9 / 82,9 | 87,6 / 93,6 |
+| A0 | 51,6 / 90,7 | 62,9 / 86,7 | 82,3 / 96,1 |
+| **A3 TMU-PC** | 57,2 / 88,3 | 63,7 / 86,7 | 84,0 / 96,0 |
+
+- Thứ hạng trung bình (6 chỉ số × 9 ô, 6 biến thể có ảnh sinh): A3 2,75; A4 3,20; A2 3,33; A1 3,47; A0 3,59; A00 4,65.
+- ΔAP A3 − A0 (CI 95 %, mô tả): CI loại 0 chỉ ở PCam, cả 3 backbone (+0,005 đến +0,010). A3 − A1: loại 0 hai lần,
+  ngược dấu (ISIC ConvNeXt-T +0,028; PCam ConvNeXt-T −0,005).
+- Tại 0,5 (Holm): A3 có Recall cao hơn B0 ở 9/9 ô và BF ở 8/9 ô; không hơn nhất quán B2, BL (1/9).
+- Khoá Specificity 90 % trên val: Recall A3 − A0 = +2,4 / −0,1 / +0,9 điểm (ISIC / RSNA / PCam).
+- Khoảng cách TV phân bố margin lớp dương (tập chọn so với ảnh thật): A3 0,405 / 0,556 / 0,232; A0 0,351 / 0,130 / 0,228.
 
 Kết luận hiện tại (chi tiết và số liệu: METHOD_RC §5): A3 có thứ hạng trung bình tốt nhất trong các biến thể có ảnh sinh và AP cao nhất trên ISIC (0,628); lợi thế so với chọn ngẫu nhiên nhỏ và là kết quả hậu kiểm. Các phân
 tích bổ sung, mỗi phân tích khai báo trước khi chạy:
