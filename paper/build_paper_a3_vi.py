@@ -451,7 +451,11 @@ para('Nghiên cứu có một số giới hạn. (i) TMU-PC được xác địn
      'các biến thể có ảnh sinh chỉ thấy mỗi ảnh âm thật khoảng 0,3 lần mỗi epoch, so với một lần ở B0. (vii) Cố định '
      'batch normalisation cho ResNet50, báo cáo tại ngưỡng 0,5 và biến thể A00 được quyết định sau khi đã xem một phần '
      'kết quả test; mọi quyết định được ghi kèm ngày trong giao thức. So sánh với các baseline cân bằng lớp tại ngưỡng 0,5 cũng là hậu kiểm. '
-     '(viii) Tập test ISIC nhỏ (75 ảnh dương).')
+     '(viii) Tập test ISIC nhỏ (75 ảnh dương; val 25): sai số chuẩn nhị thức của độ nhạy khoảng 6 điểm, và khi khoá '
+     'độ đặc hiệu 90 % trên val, khoảng tin cậy 95 % của chênh độ nhạy TMU-PC − ROS gộp qua các backbone là −5,3 đến '
+     '+12,2 điểm, với chênh lệch đổi dấu giữa các backbone. Vì vậy ISIC không phân biệt được các phương pháp tại điểm '
+     'làm việc; trên RSNA, chênh lệch gộp tương ứng là +2,8 [+0,8; +4,7] so với ROS và +3,5 [+1,5; +5,5] so với A00 '
+     '(mô tả, hậu kiểm).')
 
 # ---------------- 8 ----------------
 H('8  Kết luận', 1)

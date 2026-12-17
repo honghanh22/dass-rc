@@ -828,3 +828,47 @@ hiện có. Test đã bị xem nên chỉ báo cáo ΔAP(A3 − A5) với CI 95 
   thì vẫn chạy và báo cáo, ghi rõ.
 
 **Thứ tự chạy:** R3 (rẻ, chỉ train classifier) → C → R5. Không chạy song song với người dùng khác trên GPU.
+
+### 5.4ae CI và gộp backbone cho Recall ở Specificity 90 %: TMU-PC vs B2, A00 (khai báo 17/12/2026, SAU khi xem Recall mô tả ở Specificity khoá của mọi arm, TRƯỚC khi tính CI; người dùng yêu cầu; chỉ CPU)
+
+- Mục đích: định lượng độ bất định của Recall khi khoá Specificity 90 % trên val, để báo cáo đúng rằng ISIC không đủ cỡ
+  mẫu để phân biệt các phương pháp. KHÔNG phải kiểm định mới: không p, không Holm, không tuyên bố "có ý nghĩa".
+- Ngưỡng mỗi lần chạy: như §5.4w (`val_threshold`, Specificity val ≥ 0,90), áp một lần lên test.
+- So sánh: A3_tmu_poolcov − B2_ros, A3_tmu_poolcov − A00_random_raw; thêm A3 − A0 và A3 − B0 để đối chiếu.
+- (a) CI theo ô (bộ dữ liệu × backbone): paired bootstrap trên ảnh test, phân tầng theo lớp, 2.000 lần, seed 2026;
+  Δ = trung bình 3 seed của recall(A3) − recall(đối chứng). PCam báo thêm bootstrap theo WSI.
+- (b) CI có tính nhiễu của ngưỡng: bootstrap đồng thời ảnh val (chọn lại ngưỡng mỗi lần, phân tầng) và ảnh test;
+  cùng chỉ số mẫu val / test cho hai phương pháp so sánh. 1.000 lần, seed 2026.
+- (c) Gộp 3 backbone trong mỗi bộ dữ liệu: random-effects DerSimonian–Laird trên Δ và SE từ (a); báo Δ gộp, CI 95 %, τ², I².
+  Giới hạn: 3 backbone dùng chung test nên không độc lập (SE gộp có thể bị đánh giá thấp).
+- (d) Sai số chuẩn nhị thức lý thuyết của Recall: √(p(1−p)/n₊) với n₊ = số ca dương của test.
+- Output: `results/2026-12-17_cdbdb5b/paper_tmu_pc/spec90_ci.csv`, `spec90_meta.csv`
+  (script `scripts/rc_spec90_ci.py`). Kết quả dùng cho câu giới hạn về cỡ mẫu ISIC trong bài và tài liệu.
+- **Kết quả (17/12/2026, mô tả, không hiệu chỉnh; điểm %):**
+  - Sai số chuẩn nhị thức của Recall: ISIC 5,6–5,8 (75 ca dương), RSNA 3,3 (226), PCam 1,0–1,2 (644).
+  - ISIC: CI theo ô rộng khoảng ±5–6 điểm (chỉ test) và ±10–15 điểm khi tính cả nhiễu ngưỡng val; Δ đổi dấu giữa
+    backbone (A3 − B2: −0,4 / −1,3 / +12,0). Gộp random-effects: A3 − B2 +3,5 [−5,3; +12,2], A3 − A00 +0,2 [−5,3; +5,6],
+    A3 − A0 +2,2 [−5,6; +10,1]; I² 66–89 %. Kết luận: ISIC không đủ cỡ mẫu để phân biệt các phương pháp ở chỉ số này.
+  - RSNA: A3 − B2 +2,8 [+0,8; +4,7], A3 − A00 +3,5 [+1,5; +5,5] (I² = 0, cả 3 backbone Δ > 0); A3 − A0 −0,1
+    [−3,3; +3,0]; A3 − B0 +1,5 [−0,5; +3,6].
+  - PCam: A3 − A00 +0,9 [+0,1; +1,7], A3 − A0 +0,8 [+0,3; +1,4]; A3 − B2 +0,4 [−0,3; +1,2]; A3 − B0 +0,3 [−0,3; +0,9].
+    Bootstrap theo WSI cho CI tương tự.
+  - Giới hạn: SE gộp có thể bị đánh giá thấp (3 backbone chung test); hậu kiểm; RSNA: lợi thế so với B2 / A00 không
+    đến từ cách chọn (A3 ≈ A0) mà từ việc thêm ảnh sinh đã lọc.
+
+### 5.4af Metric ưu tiên không bỏ sót bệnh (khai báo 17/12/2026, SAU khi xem mọi kết quả test, TRƯỚC khi tính; người dùng yêu cầu; chỉ CPU)
+
+- Mục đích: mô tả 10 cách xây dựng ở điểm làm việc độ nhạy cao (sàng lọc). Mô tả, hậu kiểm; không p, không Holm.
+- Ngưỡng mỗi lần chạy chọn trên VAL: ngưỡng lớn nhất sao cho độ nhạy val ≥ mục tiêu (0,90 và 0,95), áp một lần lên test.
+  Báo trên test: độ nhạy đạt được, độ đặc hiệu, số ca dương bỏ sót (FN) / tổng, FNR, NPV, PPV, F2
+  (F_β, β = 2). Trung bình 3 seed rồi 3 backbone.
+- Thêm Spec@Sens90 / Spec@Sens95 tính trực tiếp trên test (đường ROC, không qua val), để tách nhiễu chuyển ngưỡng.
+- Paired bootstrap (test, phân tầng, 2.000 lần, seed 2026) cho Δ độ đặc hiệu tại độ nhạy val ≥ 0,90 giữa A3 và
+  {A0, B0, B2, BF, BL}; chỉ CI. Script `scripts/rc_high_sens.py`; output `paper_tmu_pc/high_sens_{runs,summary,ci}.csv`.
+- **Kết quả (17/12/2026, mô tả):** ngưỡng chọn trên val cho độ nhạy ≥ 0,90 đạt độ nhạy test 0,89–0,95 ở mọi cách.
+  - Spec@Sens90 trên test (đường ROC): A3 cao nhất ở ISIC (0,491) và PCam (0,917); RSNA A00 0,655, A3 0,652 (dải
+    0,623–0,655). Spec@Sens95: A3 cao nhất ở ISIC (0,369) và PCam (0,808); RSNA BF / A4 0,498, A3 0,478.
+  - Độ đặc hiệu tại ngưỡng val (độ nhạy ≥ 0,90): không cách nào trội nhất quán; chênh giữa các cách ≤ 0,08. Δ spec
+    A3 − đối chứng (CI loại 0) đổi dấu theo backbone; một phần do độ nhạy đạt được khác nhau giữa các cách.
+  - Số ca bỏ sót trung bình (ngưỡng val, độ nhạy ≥ 0,90): ISIC 3,4–5,8 / 75; RSNA 21–25 / 226; PCam 49–59 / 644
+    (A3 49,6; B0 56,1; BF 59,3; A0 48,8). NPV ≥ 0,95 ở mọi cách.

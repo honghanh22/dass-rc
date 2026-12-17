@@ -179,6 +179,16 @@ Recall / Specificity (%) tại ngưỡng 0,5:
   ngược dấu (ISIC ConvNeXt-T +0,028; PCam ConvNeXt-T −0,005).
 - Tại 0,5 (Holm): A3 có Recall cao hơn B0 ở 9/9 ô và BF ở 8/9 ô; không hơn nhất quán B2, BL (1/9).
 - Khoá Specificity 90 % trên val: Recall A3 − A0 = +2,4 / −0,1 / +0,9 điểm (ISIC / RSNA / PCam).
+- Recall ở Specificity 90 %, A3 − đối chứng, gộp 3 backbone (random-effects, CI 95 %, điểm %; §5.4ae; mô tả):
+
+  | | ISIC | RSNA | PCam |
+  |---|---|---|---|
+  | A3 − B2 | +3,5 [−5,3; +12,2] | **+2,8 [+0,8; +4,7]** | +0,4 [−0,3; +1,2] |
+  | A3 − A00 | +0,2 [−5,3; +5,6] | **+3,5 [+1,5; +5,5]** | **+0,9 [+0,1; +1,7]** |
+  | A3 − A0 | +2,2 [−5,6; +10,1] | −0,1 [−3,3; +3,0] | **+0,8 [+0,3; +1,4]** |
+
+  ISIC không đủ cỡ mẫu để phân biệt: 75 ca dương trong test và 25 trong val, sai số chuẩn Recall khoảng 6 điểm, Δ đổi
+  dấu giữa backbone (I² 66–89 %). Kết quả cho từng ô: `paper_tmu_pc/spec90_ci.csv`, gộp: `spec90_meta.csv`.
 - Khoảng cách TV phân bố margin lớp dương (tập chọn so với ảnh thật): A3 0,405 / 0,556 / 0,232; A0 0,351 / 0,130 / 0,228.
 
 Kết luận hiện tại (chi tiết và số liệu: METHOD_RC §5): A3 có thứ hạng trung bình tốt nhất trong các biến thể có ảnh sinh và AP cao nhất trên ISIC (0,628); lợi thế so với chọn ngẫu nhiên nhỏ và là kết quả hậu kiểm. Các phân

@@ -441,7 +441,11 @@ para('Several limitations apply. (i) TMU-PC was identified as the best-ranked ru
      'for B0. (vii) Frozen batch normalisation for ResNet50, the 0.5-threshold report and the A00 variant were '
      'decided after part of the test results had been seen; all decisions are documented with dates in the '
      'protocol, as was the comparison with the rebalancing baselines at the 0.5 threshold. (viii) The ISIC test set is '
-     'small (75 positives).')
+     'small (75 positives; validation 25): the binomial standard error of recall is about 6 points, and at a '
+     'validation-locked specificity of 90 % the 95 % interval of the TMU-PC − ROS recall difference, pooled over '
+     'backbones, was −5.3 to +12.2 points, with differences changing sign between backbones. ISIC can therefore not '
+     'separate the methods at the operating point; on RSNA the same pooled differences were +2.8 [+0.8, +4.7] versus '
+     'ROS and +3.5 [+1.5, +5.5] versus A00 (descriptive, post hoc).')
 
 # ---------------- 8 ----------------
 H('8  Conclusion', 1)

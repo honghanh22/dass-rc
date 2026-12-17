@@ -14,6 +14,7 @@ METHOD_RC.md (§5.4z–§5.4ac). The paper's extra analyses are post hoc and are
 | A3 vs. B0 / B2 / BF / BL at threshold 0.5 (Table 9, §5.4aa) | `python scripts/rc_a3_t05_bootstrap.py` | `results/2026-12-17_cdbdb5b/a3_t05_bootstrap.csv` |
 | Descriptive ΔAP CIs, A3 − {A0, A1} (Figure 2, §5.4ab) | `python scripts/rc_a3_axis_ci.py` | `results/2026-12-17_cdbdb5b/a3_axis_ci.csv` |
 | Result tables of the paper (filtered snapshot) | `python scripts/rc_tmu_pc_export.py` | `results/2026-12-17_cdbdb5b/paper_tmu_pc/` |
+| Recall at validation-locked specificity 90 %: CIs of A3 − {B2, A00, A0, B0} and backbone pooling (§5.4ae) | `python scripts/rc_spec90_ci.py --out results/2026-12-17_cdbdb5b/paper_tmu_pc/` | `paper_tmu_pc/spec90_ci.csv`, `spec90_meta.csv` |
 | Filtering funnel (paper Table 5) | `python scripts/rc_funnel.py --root <root> --out results/2026-12-17_cdbdb5b/paper_tmu_pc/funnel.csv` | `paper_tmu_pc/funnel.csv` |
 | Figures 1–3 | `python paper/figs.py en` / `vi` | `paper/figures/` |
 | Paper (EN / VI) | `python paper/build_paper_a3.py <out.docx>` / `build_paper_a3_vi.py` | Word file |
@@ -152,6 +153,7 @@ the same filtered pool, budget and training recipe. Two consequences for interpr
 | 7 | **`*_rc.yaml` lists one backbone and one seed** (`ConvNeXtTiny`, `2026`), the setting of the first phase. The full grid is passed on the command line (`--model`, `--seeds`). | convenience | Use `scripts/reproduce_rc.sh`. |
 | 8 | **Documents of the earlier DASS 2.0.0 pipeline** (minority-only synthetic images, M1–M6, ROC-AUC checkpoint, threshold 0.5) are kept in `docs/legacy/`. The RC pipeline uses all-class synthetic images, PR-AUC checkpoint and the validation max-MCC threshold. | documentation | `docs/GUIDE.md`, `docs/METHOD_RC.md`, this file and the README describe the RC pipeline; the code still supports the earlier pipeline. |
 | 9 | **Tuning.** η, μ, σ, α were tuned on validation for the pre-specified variant and reused for TMU-PC without separate tuning; the tuning backbone / seed (ConvNeXt-T, 2026) is also part of the reported runs. | all A methods | METHOD_RC.md §3, §5.4z. |
+| 10 | **Small ISIC test set** (75 positives; validation 25). Binomial SE of recall ≈ 6 points; at validation-locked specificity 90 % the pooled A3 − B2 recall difference is +3.5 [−5.3, +12.2] points and changes sign across backbones. | ISIC operating-point comparisons | METHOD_RC.md §5.4ae; `spec90_meta.csv`. |
 
 ## 7. Environment used for the reported runs
 
