@@ -4,6 +4,9 @@ Hướng dẫn cho Claude Code khi làm việc trong repo này.
 
 ## Tổng quan
 
+**Nghiên cứu hiện tại: TMU-PC (A3)** — bài báo, README, GUIDE, REPRODUCIBILITY chỉ trình bày TMU-PC, không nhắc A6
+(METHOD_RC §5.4ac); nghiên cứu xác nhận RQ1–RQ5 khai báo ở §5.4ad. Các mục DASS-RC bên dưới là bất biến của code.
+
 Mã nguồn chính thức cho bài báo: StyleGAN2-ADA có điều kiện + chọn ảnh sinh DASS cho phân loại ảnh y tế mất cân bằng (nhị phân). Các benchmark: ISIC 2016 (RGB), RSNA Pneumonia (X-quang ngực, DICOM, 1 kênh, GAN `gan_tag: rsna_v6`) và PCam (mô bệnh học H&E, 128 px, file HDF5 đã tiền xử lý, âm : dương = 6), chạy chung một package `dass`, **cùng công thức DASS-RC** và **cùng thiết kế thí nghiệm** (METHOD_RC.md; pipeline cũ DASS 2.0.0 vẫn được code hỗ trợ); chỉ khác nhau ở `configs/datasets/*.yaml`. Brain Tumor đã bị **loại khỏi dự án và bài báo** (người dùng quyết định, 1.10.0: AUC chạm trần khoảng 0,99, không phân biệt được phương pháp); kết quả cũ của Brain vẫn nằm trên Drive, không xoá.
 
 Tài liệu:

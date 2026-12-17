@@ -49,6 +49,8 @@ RC_SELECTION_METHODS = (RC_RANDOM, RC_TMU, RC_RDC, RC_TMU_POOLCOV, RC_MAXMARGIN_
 # A7 (khai báo 09/12/2026, SAU khi xem kết quả test A0–A6): như A6 nhưng RDC có trọng số theo độ khó của ảnh thật.
 # Tách khỏi RC_SELECTION_METHODS để file lựa chọn / kết quả của A0–A6 không đổi.
 RC_DASS_HARD = "A7_dass_rc_hard"
+# §5.4ad (khai báo 17/12/2026): A5 = chỉ độ phủ kho (A3 với α = 0), cho RQ3. Tách khỏi RC_SELECTION_METHODS.
+RC_POOLCOV = "A5_poolcov"
 # §5.4e: gate AUM thay cho m ≥ 0 (cùng phần chọn với A0 / A6); mã mới, không đổi mã cũ
 RC_RANDOM_AUM = "A0_random_aum"
 RC_DASS_AUM = "A6_dass_rc_aum"
@@ -474,6 +476,9 @@ def select_class(*, pool_emb: np.ndarray, pool_logit: np.ndarray, real_emb: np.n
             loc = logs[m].order
         elif m == RC_TMU_POOLCOV:
             logs[m] = greedy_select(E, T, E, budget, params.alpha, h, lam=params.lam)
+            loc = logs[m].order
+        elif m == RC_POOLCOV:
+            logs[m] = greedy_select(E, np.zeros(len(E)), E, budget, 0.0, h, lam=params.lam)
             loc = logs[m].order
         elif m == RC_MAXMARGIN_RDC:
             logs[m] = greedy_select(E, margin_rank(m_pool[eligible]), anchors, budget, params.alpha, h, lam=params.lam)

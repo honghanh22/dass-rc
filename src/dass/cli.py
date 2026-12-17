@@ -92,6 +92,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--model", required=True, help=f"một trong {', '.join(MODEL_NAMES)}")
     p.add_argument("--seeds", type=int, nargs="+", help="mặc định: classifier.seeds")
 
+    p = sub.add_parser("rc-poolcov", help="TMU-PC §5.4ad: A5 chỉ độ phủ kho (α = 0), chọn rồi train")
+    p.add_argument("--model", required=True, help=f"một trong {', '.join(MODEL_NAMES)}")
+    p.add_argument("--seeds", type=int, nargs="+", help="mặc định: classifier.seeds")
+
     p = sub.add_parser("rc-hard", help="DASS-RC A7: độ khó (B0 k-fold trên train) -> dò ρ trên VAL -> train A7")
     p.add_argument("--model", required=True, help=f"một trong {', '.join(MODEL_NAMES)}")
     p.add_argument("--seeds", type=int, nargs="+", help="mặc định: classifier.seeds")
@@ -247,6 +251,8 @@ def main(argv: list[str] | None = None) -> None:
             rc.aum_train(cfg, args.model, args.seeds, binary=args.bin)
         elif cmd == "rc-cal-train":
             rc.cal_train(cfg, args.model, args.seeds)
+        elif cmd == "rc-poolcov":
+            rc.poolcov_train(cfg, args.model, args.seeds)
         elif cmd == "rc-hard":
             rc.hard(cfg, args.model, args.seeds)
         elif cmd == "rc-bal":

@@ -32,6 +32,7 @@ from ...selection.rc import (
     RC_CAL_METHODS,
     RC_DASS,
     RC_DASS_HARD,
+    RC_POOLCOV,
     RC_RDC,
     RC_SELECTION_METHODS,
     RC_TMU,
@@ -270,7 +271,7 @@ def _specs(ctx: Context, selection_file: Path, methods: list[str], suffix: str =
         specs[OVERSAMPLE] = VariantSpec(extra_real=[real_min[i] for i in oversample_indices(len(real_min), n_extra,
                                                                                              cfg.seed)])
     rc_methods = [m for m in methods
-                  if m in RC_SELECTION_METHODS or m in (RC_DASS_HARD, RC_RAW_RANDOM) or m in RC_AUM_METHODS or m in RC_AUMB_METHODS
+                  if m in RC_SELECTION_METHODS or m in (RC_DASS_HARD, RC_RAW_RANDOM, RC_POOLCOV) or m in RC_AUM_METHODS or m in RC_AUMB_METHODS
                   or m in RC_CAL_METHODS or m in RC_X2_METHODS]
     if rc_methods:
         saved = read_json(selection_file)["selections"]
@@ -387,6 +388,16 @@ def train(cfg: Config, model: str, seeds: list[int] | None = None, methods: list
     methods = list(methods or RC_TRAIN_METHODS)
     sel_file = select(cfg, methods=(*RC_SELECTION_METHODS, RC_RAW_RANDOM), name="final", ctx=ctx)
     _train(cfg, ctx, model, seeds or cfg.classifier.seeds, _specs(ctx, sel_file, methods))
+
+
+def poolcov_train(cfg: Config, model: str, seeds: list[int] | None = None) -> None:
+    """§5.4ad: A5 (chỉ độ phủ kho, α = 0), cùng ℰ_c, ngân sách và tham số khoá; ghi rc_selections/final_poolcov.json."""
+    ctx = Context.create(cfg, f"rc-poolcov:{model}")
+    init_tensorflow(cfg)
+    if not ctx.layout.rc_params_json.exists():
+        raise RuntimeError(f"Chưa khoá tham số ({ctx.layout.rc_params_json}) -> chạy `dass rc-search` trước")
+    sel = select(cfg, methods=(RC_POOLCOV,), name="final_poolcov", ctx=ctx)
+    _train(cfg, ctx, model, seeds or cfg.classifier.seeds, _specs(ctx, sel, [RC_POOLCOV]))
 
 
 # -------------------------------------------------------------------------------------------------------- rc-search

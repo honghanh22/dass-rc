@@ -790,3 +790,41 @@ dass -c configs/server/isic2016_rc.yaml evaluate --skip-generative
   một câu trỏ tới mục này. Bộ kết quả của bài xuất riêng bằng `scripts/rc_tmu_pc_export.py` vào
   `results/2026-12-17_cdbdb5b/paper_tmu_pc/` (bỏ các dòng A6). Snapshot gốc, METHOD_RC và CHANGELOG giữ nguyên; code
   vẫn chạy A6 (`scripts/reproduce_rc.sh`).
+
+### 5.4ad Nghiên cứu xác nhận TMU-PC: RQ1–RQ5 (khai báo 17/12/2026, TRƯỚC khi viết code, train hay xem bất kỳ kết quả nào của các thí nghiệm dưới đây; người dùng yêu cầu)
+
+Mục đích: trả lời 5 câu hỏi của thuyết minh TMU-PC (H1–H5). Phần A6 không thuộc nghiên cứu này. Mọi thứ dưới đây
+khoá tại ngày khai báo; mọi thay đổi sau đó phải ghi thành mục mới kèm ngày và lý do.
+
+**Biến thể mới A5_poolcov (chỉ PC, cho RQ3).** Giống A3_tmu_poolcov nhưng α = 0: lazy greedy chỉ tối đa hoá độ phủ kho
+(facility location + λ·log trên ℰ_c, trọng số 1/|ℰ_c|, κ = 1, cùng h). Cùng ℰ_c, cùng ngân sách K_c với A0, A1, A3.
+
+**Thí nghiệm C (xác nhận RQ1–RQ4) — bộ dữ liệu mới ISIC 2020.**
+- Nguồn: ISIC 2020 Challenge Training (melanoma = 1, còn lại = 0). Chưa từng dùng trong dự án.
+- Tạo tập: giữ mọi ảnh melanoma; lấy ngẫu nhiên ảnh âm sao cho âm : dương = 4 : 1 (gần ISIC 2016), seed 2026. Chia
+  theo bệnh nhân (`patient_id`) 70 / 15 / 15 train / val / test, phân tầng theo lớp, seed 2026. Bỏ ảnh trùng theo danh
+  sách trùng chính thức của ISIC 2020 (nếu có) và theo NC (Inception-v3, τ = Q0,01) giữa test và train trước khi khoá.
+  Ảnh 256 px, cắt viền đen như ISIC 2016. Script tạo tập ghi SHA1 của danh sách file; test được khoá trước khi train GAN.
+- GAN và E_d: train mới trên train ISIC 2020, cùng luật với ISIC 2016 (KID-E_d, mọi lớp, max, EMA 0,5, giữ snapshot).
+- Tham số TMU-PC: dùng nguyên bộ đã khoá của ISIC 2016 (η = 2, μ = P50, σ = 2, α = 0,25). KHÔNG dò lại.
+- Arm: B0, B2, BF, BL, A00, A0, A1, A3, A5; ResNet50 (BN cố định), ConvNeXt-T, Swin-T × seed 2026–2028; cùng batch
+  4/4/4/4, cùng số bước, chọn epoch `val_pr_auc`. Test dự đoán đúng một lần sau khi mọi run xong.
+- Chỉ số chính: AP lớp 1 trên test. Kiểm định: paired bootstrap ΔAP (2.000 lần, phân tầng, seed 2026) trên dự đoán
+  trung bình 3 seed. Họ Holm trong mỗi backbone gồm 7 so sánh: H1 A3 − A0; H2 A3 − A1; H3 A3 − A5; H4 A3 − {B0, B2,
+  BF, BL}.
+- Luật kết luận (khoá trước): một giả thuyết được ủng hộ nếu Δ > 0 và p_Holm < 0,05 ở ít nhất 2 / 3 backbone; ngược
+  lại báo "không được ủng hộ". Báo cáo đầy đủ mọi Δ, CI, kể cả kết quả âm. Phụ: AUROC, Recall / Specificity tại
+  ngưỡng max-MCC trên val và tại 0,5 (mô tả, không Holm).
+
+**Thí nghiệm R3 (mô tả RQ3 trên dữ liệu cũ).** Chạy A5 trên ISIC 2016, RSNA, PCam với pool, ℰ_c, tham số và lịch train
+hiện có. Test đã bị xem nên chỉ báo cáo ΔAP(A3 − A5) với CI 95 %, không p, không Holm.
+
+**Thí nghiệm R5 (khám phá RQ5) — ISIC 2016, 10 % và 25 % train.**
+- Tập con phân tầng của train hiện tại (sau khi tách val), seed 2026, lồng nhau (10 % ⊂ 25 %). Val và test giữ nguyên.
+- Train lại GAN và E_d trên đúng tập con (cùng luật), rồi pool, NC, gate, chọn với tham số ISIC 2016 đã khoá.
+- Arm: B0, A0, A3; 3 backbone × 3 seed; cùng lịch train. Mức 100 % lấy từ kết quả hiện có.
+- Báo cáo ΔAP(A3 − A0) và ΔAP(A3 − B0) với CI 95 % ở 10 %, 25 %, 100 %; không Holm. Test ISIC 2016 đã bị xem ở mức
+  100 % nên toàn bộ R5 là khám phá. Nếu GAN ở mức 10 % không hội tụ (KID không giảm trong 3 lần đánh giá liên tiếp đầu)
+  thì vẫn chạy và báo cáo, ghi rõ.
+
+**Thứ tự chạy:** R3 (rẻ, chỉ train classifier) → C → R5. Không chạy song song với người dùng khác trên GPU.

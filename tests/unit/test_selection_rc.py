@@ -257,3 +257,14 @@ def test_calibrated_gate_quantile_of_real_margin():
     assert tau0 == pytest.approx(-0.6) and g0.tolist() == [True]
     with pytest.raises(ValueError):
         calibrated_gate(real, real, 1, 0.0)
+
+
+# ------------------------------------------------------------------------------------------------------------ A5
+def test_a5_poolcov_equals_a3_with_alpha_zero():
+    from dass.selection.rc import RC_POOLCOV, RC_TMU_POOLCOV
+
+    kw = _a7_inputs()
+    res = select_class(**kw, params=RCParams(alpha=0.0), methods=(RC_TMU_POOLCOV, RC_POOLCOV))
+    assert res.selections[RC_POOLCOV] == res.selections[RC_TMU_POOLCOV]
+    res2 = select_class(**kw, params=RCParams(alpha=0.25), methods=(RC_POOLCOV,))
+    assert res2.selections[RC_POOLCOV] == res.selections[RC_POOLCOV]   # A5 không phụ thuộc α

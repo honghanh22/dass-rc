@@ -71,7 +71,7 @@ python -c "import h5py, json; print(json.loads(h5py.File('<DATA>/PCam/pcam_imb6.
 | `E_d` (DenseNet-121) training | ✔ | epoch selection only | – |
 | NC near-copy threshold (Inception-v3) | ✔ | – | – |
 | Gate / TMU / RDC statistics and anchors | ✔ | – | – |
-| DASS-RC hyper-parameter search (`rc-search`) | ✔ training | AP of one backbone/seed | – |
+| TMU-PC hyper-parameter search (`rc-search`) | ✔ training | AP of one backbone/seed | – |
 | Classifier training | ✔ (+ selected synthetic) | epoch selection (PR-AUC) and decision threshold (max MCC) | – |
 | Reported metrics | – | – | ✔ predicted once |
 
