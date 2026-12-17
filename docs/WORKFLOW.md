@@ -5,7 +5,7 @@
 | Nơi | Vai trò |
 |---|---|
 | **Server** (`dsserver`, `~/isic-dass`, env `honghanh`) | Nơi chạy chính của DASS-RC: dữ liệu ở `/data/honghanh/datasets/`, kết quả ở `/data/honghanh/results/<bộ>/`. GPU dùng chung một RTX 3090 Ti |
-| **GitHub** (`honghanh22/dass-rc`) | Bản code chính thức; Colab lấy code từ đây |
+| **GitHub** (`honghanh22/tmu-pc`) | Bản code chính thức; Colab lấy code từ đây |
 | **Google Colab** (khi GPU server bận) | Chạy job lẻ bằng notebook riêng; dữ liệu đưa lên qua Google Drive, kết quả chép về server để kiểm tra rồi mới vào `predictions/` |
 
 - Code chỉ sửa ở `src/dass/` và `configs/`; notebook không chứa logic, chỉ gọi lệnh `dass`.
@@ -116,7 +116,7 @@ Notebook cũ: đặt vào `notebooks/archive/`, nhờ Claude chuyển thành mod
 | **Upload to Colab** | đặt `REPO_URL = ""`, chuột phải `src` → Upload to Colab | thử nhanh thay đổi chưa push; phải làm lại mỗi server mới |
 | **Google Drive for Desktop** | dự án trong thư mục Drive → Colab chạy từ `/content/drive/MyDrive/dass` | tự đồng bộ; Claude đọc được kết quả trên Drive |
 
-Repo: `https://github.com/honghanh22/dass-rc` (public). Chỉ commit / push khi người dùng yêu cầu.
+Repo: `https://github.com/honghanh22/tmu-pc` (public). Chỉ commit / push khi người dùng yêu cầu.
 
 ## 8. Đặt tên lần chạy
 

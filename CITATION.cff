@@ -4,7 +4,7 @@ title: "TMU-PC: selecting GAN-synthesized images for imbalanced medical image cl
 version: 2.5.0
 date-released: 2026-12-15
 license: MIT
-repository-code: "https://github.com/honghanh22/dass-rc"
+repository-code: "https://github.com/honghanh22/tmu-pc"
 authors:
   - alias: honghanh22
 # TODO: thêm họ tên đầy đủ, ORCID và mục preferred-citation khi bài báo được chấp nhận.
