@@ -76,3 +76,18 @@ def metrics_at_two_thresholds(y_val: np.ndarray, p_val: np.ndarray, y_test: np.n
         m = binary_metrics(y_test, p_test, t)
         out |= {f"{k}_{suffix}": m[k] for k in THRESHOLD_METRICS}
     return out
+
+
+def sens_at_spec(y: np.ndarray, p: np.ndarray, spec: float) -> float:
+    """Sensitivity lớn nhất trên đường ROC (của chính tập được truyền vào) với specificity ≥ `spec`.
+
+    Không phụ thuộc ngưỡng: điểm vận hành đọc từ ROC của tập test, KHÔNG khoá từ val. So sánh bằng SỐ ĐẾM FP
+    (fp ≤ ⌊(1 − spec)·n_neg⌋) để tránh sai số dấu phẩy động: 1 − 0,9 = 0,0999… làm mất điểm FPR đúng bằng 0,1.
+    """
+    from sklearn.metrics import roc_curve
+    y = np.asarray(y).astype(int)
+    n_neg = int((y == 0).sum())
+    fpr, tpr, _ = roc_curve(y, p)
+    fp = np.rint(fpr * n_neg)
+    allowed = np.floor((1.0 - spec) * n_neg + 1e-9)
+    return float(tpr[fp <= allowed].max())

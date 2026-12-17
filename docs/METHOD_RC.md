@@ -400,7 +400,8 @@ Colab GPU** với cùng commit `c5fd30f`, cùng config (`configs/server/pcam_rc.
 seed, cùng dữ liệu (`pcam_imb6.h5`, split, `rc_cache.npz`, tham số đã khoá được chép nguyên từ server). Phiên bản
 TensorFlow / Keras và loại GPU khác server (ghi trong log từng job) -> kết quả không trùng từng bit; 4 job PCam đã chạy
 trên server giữ nguyên. Bảng kết quả ghi rõ job nào chạy trên Colab; không chạy lại job nào đã có.
-- Thực hiện (16/12/2026): 5 job chạy xong trên Colab; job 1–2 GPU T4, job 3–5 A100-SXM4-80GB. Colab cài sẵn
+- Thực hiện (16/12/2026): 5 job chạy xong trên Colab, cả 5 trên A100-SXM4-80GB (theo `job*.log`; sửa 17/12/2026,
+  trước ghi nhầm "job 1–2 GPU T4"). Colab cài sẵn
   keras-hub mới không có preset Swin-T nên cố định `keras-hub==0.32.0` (như server); TF 2.21 / Keras 3.15. 10 file
   `.npz` (BF_focal, BL_logit_adj) đều ghi `code_version` c5fd30f, `test_files` / `y_test` / `y_val` trùng B0 cùng model
   và seed; chép vào `results_pcam_rc1[_bnfz]/predictions/`, log ở `/data/honghanh/colab_results_in/`. Bảng đầy đủ:
@@ -518,7 +519,38 @@ không khác (§5.4i) -> ảnh sinh sau lọc gần như hoán đổi được. 
   phải cơ chế làm giảm AP. Mức giảm AP của ResNet50 nằm trong từng nhóm tư thế, chưa giải thích được; còn lại giả
   thuyết BatchNorm cố định (§5.4c) — cần thí nghiệm BN cập nhật nếu muốn tách.
 
-### 5.5 Còn để ngỏ
+### 5.4s Audit code và thực nghiệm (17/12/2026, hai agent chỉ đọc, commit 23bbc3b; sửa lỗi tính, KHÔNG train lại)
+
+- **Sens@Spec90/95** (`paper_tables.py`): so sánh `fpr ≤ 1 − spec` trên float loại mất điểm FPR đúng bằng 0,1
+  (1 − 0,9 = 0,0999…), làm Sens@Spec90 RSNA thấp hơn thật ở 25/99 ô (tối đa −0,018). Sửa: so bằng số đếm FP
+  (`evaluation.classification.sens_at_spec`, có test). Sens@Spec đọc từ ROC của test (không phụ thuộc ngưỡng,
+  KHÔNG phải điểm vận hành khoá từ val); điểm vận hành khoá từ val xem §5.4d / §5.4m.
+- **Họ Holm**: bảng 16/12/2026 gộp 7 so sánh vào một họ (trộn A00) và thiếu RQ1–RQ3. Sửa cho khớp khai báo (Holm
+  riêng trong mỗi bộ dữ liệu × model × metric × họ):
+  - `primary_rq` (RQ1–RQ3, §4): A6 vs A1, A6 vs A3, A6 vs A4;
+  - `baselines`: A6 vs A0, B0, B2 và BF, BL (§5.4l "thêm vào cùng họ");
+  - `post_hoc_a00` (§5.4): A6 vs A00, A0 vs A00.
+  Họ thiếu arm thì báo lỗi, không tự co. Đây là sửa cách tính cho đúng khai báo, không phải phân tích mới. p = 0 trong
+  bảng nghĩa là p < 1/2.000 (báo "p < 0,0005").
+- **Các điểm phải nêu trong bài** (thiết kế, không đổi kết quả):
+  - NC trùng trong pool so với MỌI ảnh có ID nhỏ hơn, kể cả ảnh đã bị loại -> loại dây chuyền (ảnh có "gốc" cũng bị
+    loại: PCam âm 17.473 / 21.069, RSNA âm 556 / 1.256, ISIC lành 164 / 368); NC chạy trước gate (mất cả cặp khi gốc
+    trượt gate: ISIC ác 12, PCam dương 198). Ảnh hưởng kích thước ℰ_c và cách hiểu A0 vs A00; KHÔNG lệch A0 vs A6 (dùng
+    chung ℰ_c).
+  - A0 và A00 rút ngẫu nhiên MỘT lần (seed 2026) cho cả 3 seed classifier -> SD giữa seed không chứa biến thiên của
+    lần rút.
+  - Dò tham số: A6 dò 9 cấu hình (σ, α), A3 / A4 dùng lại α, σ của A6; dò trên cùng val chọn epoch; ConvNeXt-T seed
+    2026 vừa dò vừa nằm trong kết quả -> so sánh RQ hơi thiên về A6.
+  - A3 khác A6 ngoài tập tham chiếu: trọng số 1/|ℰ_c|, ứng viên tự phủ chính nó (κ = 1), h vẫn tính từ ảnh thật.
+  - Margin ảnh thật là in-sample với E_d, margin pool là out-of-sample (ảnh hưởng a_c, b_c, μ của TMU).
+  - ISIC 2016 có sẵn 3 cặp ảnh trùng pixel train↔test, 1 cặp train↔val (dữ liệu gốc).
+  - Bootstrap lấy mẫu theo ẢNH; PCam test có 4.508 patch từ 94 WSI nên p của PCam có thể quá lạc quan (bootstrap
+    theo WSI: chưa khai báo, chưa đưa vào kết quả).
+- Đã xác minh đúng: nhãn, split (RSNA theo bệnh nhân, PCam theo WSI), GAN chỉ thấy train, NC / gate / TMU / RDC /
+  greedy tái lập trùng `final.json`, A0 và A6 cùng ℰ_c / ngân sách / sampler, batch 4/4/4/4, ngưỡng max-MCC chọn trên
+  val, 297 lượt chạy tính lại khớp.
+
+
 
 - Xác minh "phù hợp bệnh học" bằng một bộ kiểm tra độc lập với E_d và một mẫu ảnh chọn cho bác sĩ xem.
 - Gate vẫn loại mọi ảnh sinh có m < 0, nên A7 chỉ phủ được vùng SÁT ca khó nhất.

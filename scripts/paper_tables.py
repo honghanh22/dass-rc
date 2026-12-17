@@ -13,7 +13,8 @@ Outputs (written to --out):
   summary.csv            mean and SD over seeds.
   paired_bootstrap.csv   paired, class-stratified bootstrap of ΔAP and ΔROC-AUC on seed-ensembled predictions
                          (mean probability over the seeds; only cells with every seed present), 95 % CI,
-                         two-sided p, Holm adjustment within each (dataset, model, metric) family.
+                         two-sided p (p = 0 means p < 1/n_boot), Holm adjustment within each
+                         (dataset, model, metric, family); families in FAMILIES (METHOD_RC §4).
 
     python scripts/paper_tables.py --root /data/honghanh/results --out results_tables/
     python scripts/paper_tables.py --datasets ISIC --methods B0_imbalanced A0_random A6_dass_rc
@@ -29,9 +30,9 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from sklearn.metrics import average_precision_score, roc_auc_score, roc_curve
+from sklearn.metrics import average_precision_score, roc_auc_score
 
-from dass.evaluation.classification import THRESHOLD_METRICS, metrics_at_two_thresholds
+from dass.evaluation.classification import THRESHOLD_METRICS, metrics_at_two_thresholds, sens_at_spec
 from dass.evaluation.statistics import holm_adjust, paired_bootstrap_auc
 
 RUNS = {"ISIC": "ISIC2016/results_isic_rc1", "RSNA": "RSNA/results_rsna_rc1", "PCam": "PCam/results_pcam_rc1"}
@@ -39,16 +40,18 @@ MODELS = {"ResNet50": "_bnfz", "ConvNeXtTiny": "", "SwinT": ""}     # run-dir su
 SEEDS = (2026, 2027, 2028)
 METHODS = ("B0_imbalanced", "B2_ros", "BF_focal", "BL_logit_adj", "A00_random_raw", "A0_random", "A1_tmu",
            "A2_rdc", "A3_tmu_poolcov", "A4_maxmargin_rdc", "A6_dass_rc")
-COMPARISONS = (("A6_dass_rc", "A0_random"),        # primary question: selection vs. random from the same pool
-               ("A6_dass_rc", "A00_random_raw"),   # filtering + selection vs. raw pool
-               ("A0_random", "A00_random_raw"),    # filtering only
-               ("A6_dass_rc", "B0_imbalanced"), ("A6_dass_rc", "B2_ros"),
-               ("A6_dass_rc", "BF_focal"), ("A6_dass_rc", "BL_logit_adj"))
-
-
-def sens_at_spec(y: np.ndarray, p: np.ndarray, spec: float) -> float:
-    fpr, tpr, _ = roc_curve(y, p)
-    return float(tpr[fpr <= 1.0 - spec].max())
+# Holm families (docs/METHOD_RC.md §4, §5.4, §5.4l): Holm is applied separately within each
+# (dataset, model, metric, family). A family is never shrunk silently: a missing arm raises an error.
+FAMILIES = {
+    "primary_rq": (("A6_dass_rc", "A1_tmu"),            # RQ1: + RDC over TMU alone
+                   ("A6_dass_rc", "A3_tmu_poolcov"),    # RQ2: real-data vs. pool reference for coverage
+                   ("A6_dass_rc", "A4_maxmargin_rdc")),  # RQ3: target margin vs. max margin
+    "baselines": (("A6_dass_rc", "A0_random"),          # selection vs. random from the same pool
+                  ("A6_dass_rc", "B0_imbalanced"), ("A6_dass_rc", "B2_ros"),
+                  ("A6_dass_rc", "BF_focal"), ("A6_dass_rc", "BL_logit_adj")),
+    "post_hoc_a00": (("A6_dass_rc", "A00_random_raw"),  # filtering + selection vs. raw pool
+                     ("A0_random", "A00_random_raw")),   # filtering only
+}
 
 
 def load(root: Path, ds: str, model: str, method: str, seed: int) -> dict | None:
@@ -103,18 +106,24 @@ def main() -> None:
     for ds in args.datasets:
         for model in args.models:
             for metric in ("pr_auc", "roc_auc"):
-                fam = []
-                for a, b in COMPARISONS:
-                    if (ds, model, a) not in ens or (ds, model, b) not in ens:
-                        continue
-                    y, pa = ens[(ds, model, a)]
-                    _, pb = ens[(ds, model, b)]
-                    d, lo, hi, p = paired_bootstrap_auc(y, pa, pb, args.n_boot, args.boot_seed, metric)
-                    fam.append({"dataset": ds, "model": model, "metric": "ap" if metric == "pr_auc" else metric,
-                                "comparison": f"{a} vs {b}", "delta": d, "ci_low": lo, "ci_high": hi, "p": p})
-                for r, ph in zip(fam, holm_adjust([r["p"] for r in fam])):
-                    r["p_holm"] = ph
-                cmp_rows += fam
+                for family, pairs in FAMILIES.items():
+                    pairs = [(a, b) for a, b in pairs if a in args.methods and b in args.methods]
+                    missing = [m for ab in pairs for m in ab if (ds, model, m) not in ens]
+                    if missing:
+                        raise RuntimeError(f"{ds}/{model} family {family}: incomplete arms {sorted(set(missing))}")
+                    fam = []
+                    for a, b in pairs:
+                        y, pa = ens[(ds, model, a)]
+                        yb, pb = ens[(ds, model, b)]
+                        if not np.array_equal(y, yb):
+                            raise RuntimeError(f"{ds}/{model}: test labels differ between {a} and {b}")
+                        d, lo, hi, p = paired_bootstrap_auc(y, pa, pb, args.n_boot, args.boot_seed, metric)
+                        fam.append({"dataset": ds, "model": model, "metric": "ap" if metric == "pr_auc" else metric,
+                                    "family": family, "comparison": f"{a} vs {b}", "delta": d, "ci_low": lo,
+                                    "ci_high": hi, "p": p})
+                    for r, ph in zip(fam, holm_adjust([r["p"] for r in fam])):
+                        r["p_holm"] = ph
+                    cmp_rows += fam
     pd.DataFrame(cmp_rows).to_csv(args.out / "paired_bootstrap.csv", index=False)
 
     pd.set_option("display.width", 200)

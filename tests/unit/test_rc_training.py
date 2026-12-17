@@ -104,3 +104,12 @@ def test_max_mcc_threshold_single_class_val_and_empty():
     assert max_mcc_threshold(np.ones(3, int), p) == pytest.approx(0.2)    # toàn dương -> t = min(p)
     assert max_mcc_threshold(np.zeros(3, int), p) == pytest.approx(0.7)   # toàn âm -> t = max(p)
     assert max_mcc_threshold(np.array([], int), np.array([])) == 0.5
+
+
+def test_sens_at_spec_counts_fp_exactly():
+    # 10 âm, 1 FP được phép ở spec 0,9: điểm FPR đúng bằng 0,1 phải được tính (1 - 0,9 = 0,0999... trên float)
+    from dass.evaluation.classification import sens_at_spec
+    y = np.array([0] * 10 + [1] * 4)
+    p = np.array([0.1] * 8 + [0.6, 0.95] + [0.9, 0.8, 0.7, 0.2])
+    assert sens_at_spec(y, p, 0.90) == 0.75   # cách cũ (fpr <= 1 - 0.9) cho 0.0
+    assert sens_at_spec(y, p, 0.95) == 0.0
