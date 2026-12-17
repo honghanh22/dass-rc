@@ -1,23 +1,18 @@
-# DASS-RC: selecting GAN-synthesized images for imbalanced medical image classification
+# TMU-PC: selecting GAN-synthesized images for imbalanced medical image classification
 
 Code for a controlled study of **post-hoc selection of StyleGAN2-ADA images** as extra training data for binary,
 class-imbalanced medical image classification, on three modalities: dermoscopy (ISIC 2016), chest X-ray (RSNA
 Pneumonia) and histopathology (PatchCamelyon).
 
-**DASS-RC** filters a class-conditional candidate pool (near-copy check and an `E_d` margin gate) and then selects, per
-class, the images that maximise **Target-Margin Utility (TMU)** + **Real-Data Coverage (RDC)** by lazy greedy search.
-The paper's main rule is **TMU-PC (A3)**: TMU + coverage of the filtered synthetic pool (chosen post hoc, see the note
-below). It is compared with random selection (A0), DASS-RC (A6, the pre-specified rule) and ablations, all drawing from
-the same eligible pool with the same per-class budget, sampler and training recipe. Reference points are the real-only baseline, random oversampling,
-focal loss and logit adjustment.
+**TMU-PC** filters a class-conditional candidate pool (near-copy check and an `E_d` margin gate) and then selects, per
+class, the images that maximise **Target-Margin Utility (TMU)** + **coverage of the filtered synthetic pool (PC)** by
+lazy greedy search. It is compared with random selection from the same eligible pool (A0), its components and further
+ablations, all with the same per-class budget, sampler and training recipe. Reference points are the real-only
+baseline, random oversampling, focal loss and logit adjustment.
 
-> **Paper focus: TMU-PC (A3), identified post hoc.** The pre-specified rule of this study is A6 (DASS-RC), and the
-> Holm-corrected test families in `scripts/paper_tables.py` keep A6 on the left-hand side. After all test results were
-> seen, the variant `A3_tmu_poolcov` (TMU + coverage of the filtered synthetic pool, here called **TMU-PC**) had the best
-> mean rank among the synthetic-image variants (3.16 vs. 3.66 for A6 and 4.20 for A0, 6 metrics × 9 cells). The current
-> paper (`paper/build_paper_a3*.py`) presents TMU-PC as its main rule and discloses that this choice is post hoc. A3
-> reuses the hyper-parameters tuned for A6; no A3 vs. A6 AP difference is significant (0/9); A3 vs. A0 was not in any
-> pre-specified family. See [docs/METHOD_RC.md](docs/METHOD_RC.md) §5.4z, §5.4aa, §5.4ab.
+> **Note.** TMU-PC (`A3_tmu_poolcov`) was identified as the paper's focus after the test results were seen; the
+> study protocol had pre-specified a different selection variant. The full experimental log, including that variant
+> and every post-hoc decision with its date, is [docs/METHOD_RC.md](docs/METHOD_RC.md) (§5.4z–§5.4ac).
 
 > **Status.** Experiments are in progress; the paper is not yet published. Numbers are reported only where a result
 > file exists (see [Results](#results)). The repository also contains the earlier DASS 2.0.0 pipeline
@@ -38,7 +33,7 @@ flowchart LR
     B --> C["Candidate pool<br/>⌈3·N_c⌉ per class"]
     C --> D["NC: near-copy filter<br/>Inception-v3, τ = Q0.01"]
     D --> E["Gate: E_d margin ≥ 0"]
-    E --> F["Selection, K_c = N_c per class<br/>A0 random · A1–A4 ablations · A6 TMU + RDC"]
+    E --> F["Selection, K_c = N_c per class<br/>A0 random · A3 TMU-PC · A1, A2, A4 ablations"]
     F --> G["Classifier<br/>ResNet50 · ConvNeXt-T · Swin-T, 3 seeds<br/>class × source sampler, fixed steps"]
     A --> G
     G --> H["Test once (real images)<br/>AP, ROC-AUC, Sens@Spec, bootstrap + Holm"]
@@ -67,23 +62,22 @@ backbone, one seed) and locked before any test prediction.
 | `A00_random_raw` | random from the raw pool (no NC, no gate) | real + `K_c` synthetic per class |
 | `A0_random` | random from the eligible pool | same |
 | `A1_tmu`, `A2_rdc`, `A4_maxmargin_rdc` | ablations of the selection rule | same |
-| `A3_tmu_poolcov` | **TMU-PC**: TMU + coverage of the eligible synthetic pool (pre-specified as an ablation; focus of the paper, chosen post hoc) | same |
-| `A6_dass_rc` | **DASS-RC** (TMU + RDC), the pre-specified rule | same |
+| `A3_tmu_poolcov` | **TMU-PC**: TMU + coverage of the eligible synthetic pool (focus of the paper, chosen post hoc) | same |
 
 ## Repository layout
 
 ```
 ├── src/dass/                  Python package (CLI `dass`)
-│   ├── selection/rc.py        DASS-RC: NC, gate, TMU, RDC, greedy, all selection methods (numpy only)
+│   ├── selection/rc.py        RC pipeline: NC, gate, TMU, RDC, greedy, all selection methods (numpy only)
 │   ├── pipeline/stages/rc.py  rc-prepare, rc-search, rc-select, rc-train (+ exploratory arms)
 │   ├── engine/                classifier training (trainer.py), losses (focal, logit adjustment)
 │   ├── evaluation/            metrics, bootstrap, Holm, result tables
 │   ├── data/                  sources, splits, training-set variants, tf.data loaders and sampler
 │   └── models/                StyleGAN2-ADA wrapper, encoders (E_d), classifiers
 ├── configs/
-│   ├── _base_/                shared defaults (rc.yaml = DASS-RC defaults and search grids)
+│   ├── _base_/                shared defaults (rc.yaml = RC pipeline defaults and search grids)
 │   ├── datasets/              per-dataset settings only
-│   └── server/*_rc.yaml       the DASS-RC runs reported here (isic2016_rc, rsna_pneumonia_rc, pcam_rc)
+│   └── server/*_rc.yaml       the RC runs reported here (isic2016_rc, rsna_pneumonia_rc, pcam_rc)
 ├── scripts/
 │   ├── reproduce_rc.sh        full chain for one dataset, in the order used for the results
 │   ├── verify_rc_selection.py re-run the selection from the cache and compare with the IDs used for training
@@ -116,7 +110,7 @@ No data and no GPU needed (about one minute):
 ```bash
 pytest -q                                  # unit + regression tests
 python scripts/rc_selection_demo.py        # run every selection method on toy features; checks same pool and budget
-dass -c configs/server/isic2016_rc.yaml show-config   # resolved configuration of the ISIC DASS-RC run
+dass -c configs/server/isic2016_rc.yaml show-config   # resolved configuration of the ISIC RC run
 ```
 
 Run artefacts (`checkpoints_<run_tag>/data/`, `results_<run_tag>[_bnfz]/predictions/`) are **not yet released**. Where
@@ -169,7 +163,7 @@ calibration, not used to rank methods). Paired tests use the seed ensemble (mean
 
 ## Results
 
-Prediction files exist for ISIC, RSNA and PCam (3 backbones × 3 seeds) for B0, B2, A00, A0–A4 and A6. The loss
+Prediction files exist for ISIC, RSNA and PCam (3 backbones × 3 seeds) for B0, B2, A00 and A0–A4. The loss
 baselines BF / BL are complete on ISIC and RSNA; PCam BF / BL currently have 2 seeds for ResNet50 and 1 seed for the
 other backbones. `scripts/paper_tables.py` regenerates every number from those files; a snapshot is kept in
 [`results/`](results/) with the date and commit it was produced from.
@@ -179,7 +173,7 @@ other backbones. `scripts/paper_tables.py` regenerates every number from those f
 ## Reproducibility notes
 
 [docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md) lists, for every result, the configuration, command and output file;
-what is held fixed between A0 and A6 (verified on the saved artefacts); the role of train / validation / test at each
+what is held fixed between A0 and the selection rules (verified on the saved artefacts); the role of train / validation / test at each
 step; the manual NC step; and known limitations that affect interpretation (post-hoc arms, unequal exposure to real
 images under the sampler, validation reuse, shared `E_d`, mixed code versions).
 

@@ -786,3 +786,7 @@ dass -c configs/server/isic2016_rc.yaml evaluate --skip-generative
 - Bài vẫn giữ một câu công bố ở mục 4.3: giao thức khai báo trước một biến thể khác (mốc phủ là ảnh thật), biến thể
   đó cho kết quả tương đương, kết quả có trong kho mã; TMU-PC được chọn hậu kiểm; tham số dò cho biến thể đó.
 - Không xoá dữ liệu, code hay nhật ký của A6; các họ Holm trong `scripts/paper_tables.py` giữ nguyên.
+- **Bổ sung (17/12/2026, người dùng):** README, GUIDE, REPRODUCIBILITY và paper/README không còn mô tả A6; mỗi file giữ
+  một câu trỏ tới mục này. Bộ kết quả của bài xuất riêng bằng `scripts/rc_tmu_pc_export.py` vào
+  `results/2026-12-17_cdbdb5b/paper_tmu_pc/` (bỏ các dòng A6). Snapshot gốc, METHOD_RC và CHANGELOG giữ nguyên; code
+  vẫn chạy A6 (`scripts/reproduce_rc.sh`).

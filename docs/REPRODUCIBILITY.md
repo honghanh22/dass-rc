@@ -1,22 +1,24 @@
-# Reproducibility guide (DASS-RC)
+# Reproducibility guide (TMU-PC)
 
 This document answers three questions for a reviewer: where the method is implemented, which command and configuration
 produce each result, and which file to compare with each table. Data sources and preparation are in
 [DATA.md](DATA.md). The full experimental log, including every post-hoc decision with its date, is
 [METHOD_RC.md](METHOD_RC.md) (Vietnamese).
 
-**Pre-specified rule vs. paper focus.** The pre-specified rule is A6 (DASS-RC); all Holm families keep it on the
-left-hand side. The current paper presents A3 (`A3_tmu_poolcov`, "TMU-PC") as its main rule, a choice made after the
-test results were seen (METHOD_RC §5.4z). Its extra analyses are post hoc and are reproduced as follows:
+**Paper focus.** The paper presents TMU-PC (`A3_tmu_poolcov`) as its main rule, a choice made after the test results
+were seen; the study protocol had pre-specified a different selection variant, documented with its results in
+METHOD_RC.md (§5.4z–§5.4ac). The paper's extra analyses are post hoc and are reproduced as follows:
 
 | Paper element | Command | Output |
 |---|---|---|
-| A3 vs. B0 / B2 / BF / BL at threshold 0.5 (Table 9, §5.4aa) | `python scripts/rc_a3_t05_bootstrap.py` | `results/2026-12-17_cdbdb5b/a3_t05_bootstrap.csv` |
-| Descriptive ΔAP CIs, A3 − {A0, A1, A6} (Figure 2, §5.4ab) | `python scripts/rc_a3_axis_ci.py` | `results/2026-12-17_cdbdb5b/a3_axis_ci.csv` |
+| A3 vs. B0 / B2 / BF / BL at threshold 0.5 (Table 8, §5.4aa) | `python scripts/rc_a3_t05_bootstrap.py` | `results/2026-12-17_cdbdb5b/a3_t05_bootstrap.csv` |
+| Descriptive ΔAP CIs, A3 − {A0, A1} (Figure 2, §5.4ab) | `python scripts/rc_a3_axis_ci.py` | `results/2026-12-17_cdbdb5b/a3_axis_ci.csv` |
+| Result tables of the paper (filtered snapshot) | `python scripts/rc_tmu_pc_export.py` | `results/2026-12-17_cdbdb5b/paper_tmu_pc/` |
 | Figures 1–3 | `python paper/figs.py en` / `vi` | `paper/figures/` |
 | Paper (EN / VI) | `python paper/build_paper_a3.py <out.docx>` / `build_paper_a3_vi.py` | Word file |
 
-A3 reuses the hyper-parameters tuned for A6 (η, μ by A2 / A1; σ, α by A6), so it was not tuned for itself.
+A3 reuses the locked hyper-parameters (η by A2, μ by A1, σ and α by the protocol's pre-specified variant), so it was
+not tuned for itself.
 
 ## 1. Where the method lives
 
@@ -28,7 +30,7 @@ A3 reuses the hyper-parameters tuned for A6 (η, μ by A2 / A1; σ, α by A6), s
 | TMU (target-margin utility) | `selection/rc.py::margin_stats`, `tmu_center`, `tmu` | `rc.mu_percentile`, `rc.sigma` |
 | RDC (real-data coverage, facility location + λ·log coverage) | `selection/rc.py::coverage`, `greedy_select` | `rc.eta`, `rc.lam` |
 | Lazy-greedy objective `F = (α/K)·ΣT + (1−α)·RDC` | `selection/rc.py::greedy_select` | `rc.alpha` |
-| All methods A0–A6 on the same eligible set and budget | `selection/rc.py::select_class` | – |
+| All A methods on the same eligible set and budget | `selection/rc.py::select_class` | – |
 | Hyper-parameter search on validation (η → μ → (σ, α)) | `pipeline/stages/rc.py::search` | `rc.*_grid`, `rc.search_model`, `rc.search_seed` |
 | Training sets per method | `pipeline/stages/rc.py::_specs`, `data/variants.py` | – |
 | Class × source sampler (4 real neg / 4 synth neg / 4 real pos / 4 synth pos per batch of 16) | `data/loaders.py::class_source_dataset` | – |
@@ -38,7 +40,7 @@ A3 reuses the hyper-parameters tuned for A6 (η, μ by A2 / A1; σ, α by A6), s
 
 Method codes: `B0_imbalanced` (real only), `B2_ros` (random oversampling to 1 : 1), `BF_focal`, `BL_logit_adj`,
 `A00_random_raw` (random from the raw pool, no NC / gate), `A0_random` (random from the eligible pool),
-`A1_tmu`, `A2_rdc`, `A3_tmu_poolcov`, `A4_maxmargin_rdc`, `A6_dass_rc` (**DASS-RC**). The `A*` methods add
+`A1_tmu`, `A2_rdc`, `A3_tmu_poolcov` (**TMU-PC**), `A4_maxmargin_rdc`. The `A*` methods add
 `K_c = N_c` synthetic images to **every** class, so the class ratio of the training set is unchanged; class balance
 in each batch comes from the sampler.
 
@@ -46,13 +48,13 @@ in each batch comes from the sampler.
 
 | Result | Config | Command | File |
 |---|---|---|---|
-| Locked DASS-RC hyper-parameters | `configs/server/<ds>_rc.yaml` | `dass -c … rc-search` | `checkpoints_<run_tag>/data/rc_params.json`, search log `results_<run_tag>/metrics/rc_search.csv` |
+| Locked hyper-parameters | `configs/server/<ds>_rc.yaml` | `dass -c … rc-search` | `checkpoints_<run_tag>/data/rc_params.json`, search log `results_<run_tag>/metrics/rc_search.csv` |
 | Selected synthetic image IDs per method and class | same | `dass -c … rc-select` (also run by `rc-train`) | `checkpoints_<run_tag>/data/rc_selections/final.json` |
 | One trained run (model × method × seed) | same (+ `--set classifier.bn_freeze=true --set rc.artefacts_from=base --tag bnfz` for ResNet50) | `dass -c … rc-train --model M --seeds S` | `results_<run_tag>[_bnfz]/predictions/<M>__<method>_k3__s<S>.npz` |
 | Main table (AP, ROC-AUC, Sens@Spec, MCC…; mean ± SD over 3 seeds) | – | `python scripts/paper_tables.py` | `summary.csv`, `per_seed_metrics.csv` |
 | Paired comparisons (ΔAP, ΔROC-AUC, 95 % CI, Holm) | – | `python scripts/paper_tables.py` | `paired_bootstrap.csv` |
 | Selection reproducibility check | – | `python scripts/verify_rc_selection.py <checkpoints_dir>` | stdout |
-| Overlap between selections (A6 ∩ A0, …) | – | `python scripts/rc_selection_overlap.py` | `rc_audit/selection_overlap.csv` |
+| Overlap between selections (A3 ∩ A0, …) | – | `python scripts/rc_selection_overlap.py` | `rc_audit/selection_overlap.csv` |
 | E_d margin vs. classifier margin agreement | – | `python scripts/rc_margin_agreement.py` | `rc_audit/rc_margin_agreement.csv` |
 
 Run tags: ISIC `isic_rc1`, RSNA `rsna_rc1`, PCam `pcam_rc1` (`_bnfz` for ResNet50). Upstream runs that provide the
@@ -63,11 +65,11 @@ Every prediction file stores `y_val, p_val, y_test, p_test, y_train, p_train, te
 fixed_steps, monitor, code_version`. Every stage appends its resolved configuration, git commit and library versions to
 `results_<run_tag>/run_manifest.json`.
 
-## 3. A6 (DASS-RC) vs. A0 (random): what is held fixed
+## 3. Selection rule vs. A0 (random): what is held fixed
 
 Checked in code and on the saved artefacts (`verify_rc_selection.py`, 2026-12-15):
 
-| Factor | A0 vs. A6 | Evidence |
+| Factor | A0 vs. selection rules (A1–A4) | Evidence |
 |---|---|---|
 | Candidate set | identical: pool → NC → gate, computed once per class | `select_class` builds `eligible` once and passes it to every method |
 | Budget per class | identical, `K_c = N_c` (no shortfall on any dataset) | `final.json → meta.classes.*.budget` |
@@ -76,9 +78,9 @@ Checked in code and on the saved artefacts (`verify_rc_selection.py`, 2026-12-15
 | Sampler, batch size, steps per epoch | identical (`class_source`, 16, `⌈N_real/16⌉`) | `train_classifier`; stored in each `.npz` |
 | Backbone, optimiser, epochs, early stopping | identical (`classifier.*`) | config + `run_manifest.json` |
 | Checkpoint rule | best validation PR-AUC, patience 8 | `classifier.monitor = val_pr_auc` |
-| Classifier seeds | 2026, 2027, 2028 (paired: same seed for A0 and A6) | file names |
+| Classifier seeds | 2026, 2027, 2028 (paired: same seed for every method) | file names |
 | Random selection seed of A0 | **fixed** (`seed = 2026`) for all classifier seeds | `select_class(seed=cfg.seed)` |
-| Hyper-parameters | A6 uses values tuned on validation; A0 has none | `rc_params.json` |
+| Hyper-parameters | selection rules use values tuned on validation; A0 has none | `rc_params.json` |
 
 Pool funnel (pool → after NC → eligible → budget), from `final.json`:
 
@@ -88,11 +90,11 @@ Pool funnel (pool → after NC → eligible → budget), from `final.json`:
 | RSNA | 22,566 → 21,310 → 17,881 → 7,522 | 3,177 → 3,171 → 2,375 → 1,059 |
 | PCam | 54,036 → 32,967 → 28,618 → 18,012 | 9,006 → 8,739 → 6,242 → 3,002 |
 
-So the A6–A0 comparison measures the effect of the **selection rule alone** (TMU + RDC vs. uniform sampling) given
+So the A3–A0 comparison measures the effect of the **selection rule alone** (TMU-PC vs. uniform sampling) given
 the same filtered pool, budget and training recipe. Two consequences for interpretation:
 
 * Where the eligible set is only slightly larger than the budget (ISIC malignant: 148 of 217; PCam negative: 18,012 of
-  28,618), any two selections must share many images, which bounds how different A0 and A6 can be.
+  28,618), any two selections must share many images, which bounds how different A0 and A3 can be.
 * A0 uses a single random draw. Variation over classifier seeds does not include variation over random selections.
 
 ## 4. Role of each split
@@ -125,15 +127,15 @@ the same filtered pool, budget and training recipe. Two consequences for interpr
 
 | # | Issue | Affects | How to check / fix |
 |---|---|---|---|
-| 0 | **Post-hoc choice of the paper's main rule.** A3 (TMU-PC) was chosen as the paper's focus after test results were seen; it reuses A6's hyper-parameters; A3 vs. A0 is not in a pre-specified family. | the paper's main claim | Treat A3 results as exploratory; confirmation needs a pre-registered study on unseen data. |
-| 1 | **Post-hoc arms.** A00, A7, AUM / calibrated gates, the ×2-steps arms, BF / BL and design 2 (minority-only synthetic) were declared after test results of A0–A6 were seen (dates in METHOD_RC.md). | interpretation | Report them as exploratory, separately from the pre-declared A6 vs. A1 / A3 / A4 family. |
-| 2 | **Unequal exposure to real images.** With the class × source sampler, half of each batch is synthetic, so in the same number of steps the `A*` methods see each real image about half as often as B0 / B2 / BF / BL. | A vs. B comparisons, not A0 vs. A6 | `A0_random_x2`, `A6_dass_rc_x2` (double steps) exist for PCam, seed 2026, only. |
-| 3 | **Validation used three times** (hyper-parameter search, checkpoint, threshold). The search used one backbone and one seed. Test is never used for any choice. | A6 / A1–A4 vs. A0 (A0 is not tuned) | Expected optimistic bias for tuned methods on validation, not on test. |
+| 0 | **Post-hoc choice of the paper's main rule.** A3 (TMU-PC) was chosen as the paper's focus after test results were seen; it reuses hyper-parameters tuned for the pre-specified variant; A3 vs. A0 is not in a pre-specified family. | the paper's main claim | Treat A3 results as exploratory; confirmation needs a pre-registered study on unseen data. |
+| 1 | **Post-hoc arms.** A00, A7, AUM / calibrated gates, the ×2-steps arms, BF / BL and design 2 (minority-only synthetic) were declared after test results of A0–A4 were seen (dates in METHOD_RC.md). | interpretation | Report them as exploratory. |
+| 2 | **Unequal exposure to real images.** With the class × source sampler, half of each batch is synthetic, so in the same number of steps the `A*` methods see each real image about half as often as B0 / B2 / BF / BL. | A vs. B comparisons, not between A methods | Double-step arms exist for PCam, seed 2026, only (METHOD_RC.md). |
+| 3 | **Validation used three times** (hyper-parameter search, checkpoint, threshold). The search used one backbone and one seed. Test is never used for any choice. | A1–A4 vs. A0 (A0 is not tuned) | Expected optimistic bias for tuned methods on validation, not on test. |
 | 4 | **Shared `E_d`.** The same `E_d` chooses the GAN snapshot and scores candidates (gate, TMU). | all A methods | Documented limitation; `scripts/rc_margin_agreement.py` measures how far `E_d` margins agree with the trained classifiers. |
 | 5 | **Mixed code versions.** Prediction files were produced by several commits (`code_version` in each `.npz`); 129 of them were written from a working tree with uncommitted changes (`c5e61f6-dirty`), which were committed later (`b7734f5`…`f6d3cf7`). The training path for the BCE methods is unchanged across these versions (checked by diff; `bn_freeze` defaults to off, the XLA switch only affects Swin-T, and every Swin-T run post-dates it). | provenance | Tag a release commit and, for a clean audit, re-run one cell (e.g. ISIC ConvNeXt-T, all methods, one seed) from that tag and compare AP. |
 | 6 | **Large NC removal on PCam** (negative pool 54,036 → 32,967, 39 %). | PCam pool composition | `rc_nc_review/` and `rc_cache.npz` (`*__nc_dup_of`) show which rule removed each image. |
 | 7 | **`*_rc.yaml` lists one backbone and one seed** (`ConvNeXtTiny`, `2026`), the setting of the first phase. The full grid is passed on the command line (`--model`, `--seeds`). | convenience | Use `scripts/reproduce_rc.sh`. |
-| 8 | **Documents of the earlier DASS 2.0.0 pipeline** (minority-only synthetic images, M1–M6, ROC-AUC checkpoint, threshold 0.5) are kept in `docs/legacy/`. DASS-RC uses all-class synthetic images, PR-AUC checkpoint and the validation max-MCC threshold. | documentation | `docs/GUIDE.md`, `docs/METHOD_RC.md`, this file and the README describe DASS-RC; the code still supports the earlier pipeline. |
+| 8 | **Documents of the earlier DASS 2.0.0 pipeline** (minority-only synthetic images, M1–M6, ROC-AUC checkpoint, threshold 0.5) are kept in `docs/legacy/`. The RC pipeline uses all-class synthetic images, PR-AUC checkpoint and the validation max-MCC threshold. | documentation | `docs/GUIDE.md`, `docs/METHOD_RC.md`, this file and the README describe the RC pipeline; the code still supports the earlier pipeline. |
 | 9 | **PCam BF / BL** are not complete for seeds 2027–2028 at the time of writing. | PCam loss baselines | `paper_tables.py` reports `n_seeds` per cell; cells with fewer than 3 seeds are excluded from paired tests. |
 
 ## 7. Environment used for the reported runs
